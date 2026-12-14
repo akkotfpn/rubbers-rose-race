@@ -37,6 +37,7 @@ const Input = {
           case 'KeyM': this.pending.add('mute'); break;
           case 'KeyR': this.pending.add('restart'); break;
           case 'KeyH': this.pending.add('horn'); break;
+          case 'F3': e.preventDefault(); this.pending.add('fps'); break;
         }
       }
       this.down.add(e.code);
