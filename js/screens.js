@@ -1,0 +1,146 @@
+// =============================================================
+// screens.js — Cartelas de cinema mudo: abertura do estúdio,
+// título, pausa e "THE END". Todas com moldura ornamentada tremida.
+// =============================================================
+'use strict';
+
+const Screens = {
+  bg: null,
+
+  init(ctx) {
+    const { W, H } = CONFIG;
+    // Fundo de cartela: "luz de projetor" no centro
+    this.bg = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, H * 0.95);
+    this.bg.addColorStop(0, '#3a3a3a');
+    this.bg.addColorStop(0.55, '#1b1b1b');
+    this.bg.addColorStop(1, '#060606');
+  },
+
+  // Moldura dupla com cantoneiras art déco
+  frame(ctx, boil, inset = 70) {
+    const { W, H } = CONFIG;
+    const p = new Pen(ctx, 3000 + boil, 2);
+    const x0 = inset, y0 = inset, x1 = W - inset, y1 = H - inset;
+    p.rect(x0, y0, x1 - x0, y1 - y0).paint(null, 6, '#e8e8e8');
+    p.rect(x0 + 18, y0 + 18, x1 - x0 - 36, y1 - y0 - 36).paint(null, 2.5, '#bdbdbd');
+    // cantoneiras: leque de raios + arabesco
+    for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 4) * Math.PI / 2;
+        const r = 90;
+        p.line([[cx + sx * 18, cy + sy * 18], [cx + sx * (18 + Math.cos(a) * r), cy + sy * (18 + Math.sin(a) * r)]]).paint(null, 2.5, '#d6d6d6');
+      }
+      p.smooth([[cx + sx * 120, cy + sy * 40], [cx + sx * 150, cy + sy * 10], [cx + sx * 180, cy + sy * 40], [cx + sx * 150, cy + sy * 55]]).paint(null, 3, '#d6d6d6');
+      p.smooth([[cx + sx * 40, cy + sy * 120], [cx + sx * 10, cy + sy * 150], [cx + sx * 40, cy + sy * 180], [cx + sx * 55, cy + sy * 150]]).paint(null, 3, '#d6d6d6');
+    }
+  },
+
+  // Linha decorativa com losango no meio
+  divider(ctx, cx, y, w, boil) {
+    const p = new Pen(ctx, 4000 + boil + y, 1.5);
+    p.line([[cx - w / 2, y], [cx - 30, y]]).paint(null, 3, '#d0d0d0');
+    p.line([[cx + 30, y], [cx + w / 2, y]]).paint(null, 3, '#d0d0d0');
+    p.poly([[cx, y - 14], [cx + 18, y], [cx, y + 14], [cx - 18, y]]).paint('#e8e8e8', 2);
+  },
+
+  clear(ctx) {
+    ctx.fillStyle = this.bg;
+    ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+  },
+
+  // Texto com leve tremor (cartela escrita à mão)
+  t(ctx, str, x, y, size, boil, opts = {}) {
+    const p = new Pen(ctx, 5000 + boil * 13 + y, 1.2);
+    ctx.font = `${opts.italic ? 'italic ' : ''}${opts.weight || 'bold'} ${size}px ${FONT}`;
+    ctx.textAlign = opts.align || 'center';
+    ctx.textBaseline = 'middle';
+    if (opts.spacing && 'letterSpacing' in ctx) ctx.letterSpacing = `${opts.spacing}px`;
+    p.text(str, x, y, opts.fill || '#ececec', opts.stroke || null, opts.lw || 0);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  },
+
+  // ---- Abertura: "AKKO'S CORPORATION apresenta" ----
+  intro(ctx, t, boil) {
+    const { W, H } = CONFIG;
+    this.clear(ctx);
+    this.frame(ctx, boil);
+    this.t(ctx, 'uma produção', W / 2, H / 2 - 170, 40, boil, { italic: true, weight: 'normal', fill: '#cfcfcf' });
+    this.divider(ctx, W / 2, H / 2 - 110, 700, boil);
+    this.t(ctx, CONFIG.ESTUDIO, W / 2, H / 2, 112, boil, { spacing: 6, stroke: '#000', lw: 10 });
+    this.divider(ctx, W / 2, H / 2 + 110, 700, boil);
+    this.t(ctx, 'apresenta', W / 2, H / 2 + 175, 44, boil, { italic: true, weight: 'normal', fill: '#cfcfcf' });
+    // íris abrindo no começo e fade no final
+    if (t < 0.8) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.8));
+    if (t > 3.6) {
+      ctx.fillStyle = `rgba(0,0,0,${Util.clamp((t - 3.6) / 0.6, 0, 1)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  },
+
+  // ---- Título ----
+  title(ctx, t, boil) {
+    const { W, H } = CONFIG;
+    this.clear(ctx);
+    this.frame(ctx, boil);
+    // retrato do gato balançando no ritmo (bounce de desenho animado)
+    const bob = Math.abs(Math.sin(t * 4)) * -18;
+    const squash = 1 + Math.sin(t * 8) * 0.03;
+    ctx.save();
+    ctx.translate(470, 900 + bob);
+    ctx.scale(2 - squash, squash);
+    ctx.drawImage(Art.img.catPortrait[boil], -260, -620);
+    ctx.restore();
+
+    const cx = 1260;
+    this.t(ctx, `${CONFIG.ESTUDIO} apresenta`, cx, 220, 34, boil, { italic: true, weight: 'normal', fill: '#cfcfcf' });
+    this.divider(ctx, cx, 270, 760, boil);
+    this.t(ctx, 'RUBBER HOSE', cx, 380, 128, boil, { spacing: 4, stroke: '#000', lw: 12 });
+    this.t(ctx, 'RACE', cx, 520, 170, boil, { spacing: 20, stroke: '#000', lw: 14 });
+    this.divider(ctx, cx, 620, 760, boil);
+    this.t(ctx, `Episódio 1: ${CONFIG.PISTA}`, cx, 680, 44, boil, { italic: true, weight: 'normal' });
+    if (Math.floor(t * 2) % 2 === 0) {
+      const btn = Input.usingPad ? 'pressione  Ⓐ  para correr' : 'pressione  ENTER  para correr';
+      this.t(ctx, btn, cx, 800, 46, boil, { stroke: '#000', lw: 6 });
+    }
+    this.t(ctx, 'Setas/WASD dirigir · Espaço turbo · Shift drift · H buzina · Esc pausa · F tela cheia · M som',
+      W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#a8a8a8' });
+    if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
+  },
+
+  // ---- Pausa (por cima da cena congelada) ----
+  pause(ctx, boil) {
+    const { W, H } = CONFIG;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    const p = new Pen(ctx, 6000 + boil, 2);
+    p.rect(W / 2 - 480, H / 2 - 230, 960, 460).paint('rgba(20,20,20,0.92)', 6, '#e8e8e8');
+    p.rect(W / 2 - 462, H / 2 - 212, 924, 424).paint(null, 2.5, '#bdbdbd');
+    this.t(ctx, 'INTERVALO', W / 2, H / 2 - 110, 110, boil, { spacing: 8, stroke: '#000', lw: 10 });
+    this.divider(ctx, W / 2, H / 2 - 20, 520, boil);
+    this.t(ctx, 'ENTER / Esc — continuar', W / 2, H / 2 + 50, 40, boil, { weight: 'normal' });
+    this.t(ctx, 'R — reiniciar corrida', W / 2, H / 2 + 110, 40, boil, { weight: 'normal' });
+  },
+
+  // ---- Final: cartela "THE END" ----
+  end(ctx, t, boil, g) {
+    const { W, H } = CONFIG;
+    this.clear(ctx);
+    this.frame(ctx, boil);
+    const s = t < 0.5 ? Util.easeOut(0.4, 1, t / 0.5) : 1;
+    ctx.save();
+    ctx.translate(W / 2, 340);
+    ctx.scale(s, s);
+    this.t(ctx, 'THE END', 0, 0, 220, boil, { italic: true, stroke: '#000', lw: 14, spacing: 10 });
+    ctx.restore();
+    this.divider(ctx, W / 2, 480, 800, boil);
+    this.t(ctx, `${CONFIG.PISTA} — concluída!`, W / 2, 550, 46, boil, { italic: true, weight: 'normal' });
+    this.t(ctx, `Tempo total  ${Util.formatTime(g.raceTime)}`, W / 2, 640, 52, boil);
+    this.t(ctx, `Melhor volta  ${Util.formatTime(g.bestLap)}`, W / 2, 710, 40, boil, { fill: '#c8c8c8' });
+    if (Math.floor(t * 2) % 2 === 0) {
+      this.t(ctx, Input.usingPad ? 'Ⓐ correr de novo   ·   Ⓑ título' : 'ENTER correr de novo   ·   Esc título',
+        W / 2, 840, 40, boil, { weight: 'normal' });
+    }
+    this.t(ctx, CONFIG.ESTUDIO, W / 2, H - 130, 30, boil, { weight: 'normal', fill: '#9a9a9a', spacing: 6 });
+    if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
+  },
+};
