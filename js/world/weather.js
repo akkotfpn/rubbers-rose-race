@@ -529,9 +529,12 @@ export function build(World) {
       const far = 1 - THREE.MathUtils.smoothstep(dist, REF_RANGE * 0.55, REF_RANGE);
       const near = THREE.MathUtils.smoothstep(dist, 1.5, 5);
       const b = Math.min(1, (lt.strength || 1)) * far * near * wet * (0.8 + 0.6 * flash);
-      refl.setColorAt(k, col.setScalar(b * 0.85));
+      refl.setColorAt(k, col.setScalar(b * 0.6));
     }
     refl.instanceMatrix.needsUpdate = true;
+    // brilho em tiras do asfalto (trackMesh, ideia #48): acompanha o quanto a
+    // pista está molhada, mais fraco que o padrão para não duplicar meus reflexos
+    if (World.trackSheen) World.trackSheen.intensity = weather.covered ? 0.15 : 0.22 + 0.2 * I;
     if (refl.instanceColor) refl.instanceColor.needsUpdate = true;
 
     // ---- respingos de chuva no asfalto (anéis) ----
@@ -583,7 +586,7 @@ export function build(World) {
     if (fog && fog.isFog) {
       fog.near = 70 - 38 * I;
       fog.far = 380 - 150 * I;
-      fog.color.setRGB(fogBase + 0.012 * I + 0.16 * flash, fogBase + 0.012 * I + 0.16 * flash, fogBase + 0.012 * I + 0.16 * flash, THREE.SRGBColorSpace);
+      fog.color.setRGB(fogBase + 0.012 * I + 0.05 * flash, fogBase + 0.012 * I + 0.05 * flash, fogBase + 0.012 * I + 0.05 * flash, THREE.SRGBColorSpace);
     }
 
     // ---- lençóis de névoa baixa (ideia #326) ----

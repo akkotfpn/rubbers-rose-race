@@ -320,6 +320,12 @@ export class Car {
     this.tilt += (tiltT - this.tilt) * Math.min(1, dt * 8);
     this.bounce = Math.abs(Math.sin(World.time * 22)) * 0.05 * this.speedPct
                 + (this.offroad ? Math.random() * 0.12 * this.speedPct : 0);
+    // trilhos de bonde (zona 'rails' registrada pela pista): o carro trepida
+    this.onRails = World.inZone(this.lapS, 'rails');
+    if (this.onRails) {
+      this.bounce += Math.random() * 0.07 * Math.min(1, this.speedPct + 0.2);
+      this.tilt += (Math.random() - 0.5) * 0.02;
+    }
 
     // fumaça de escapamento / derrapagem / respingos (no mundo)
     const fx = World.fx;
