@@ -2,8 +2,8 @@
 // input.js — Teclado + controle de Xbox (Gamepad API).
 //
 // Teclado: setas/WASD dirigir/acelerar/frear, Espaço turbo,
-//          Shift drift, Enter confirmar, Esc/P pausa, F tela cheia,
-//          M som, R reiniciar.
+//          Shift drift, Enter confirmar (Espaço só nas cartelas),
+//          Esc/P pausa, F tela cheia, M som, R reiniciar.
 // Controle: RT ou A acelera, LT ou X freia, B turbo, LB/RB drift,
 //           analógico esquerdo/direcional dirige, Start pausa.
 // =============================================================
@@ -30,7 +30,10 @@ const Input = {
       this.usingPad = false;
       if (!e.repeat) {
         switch (e.code) {
-          case 'Enter': case 'NumpadEnter': case 'Space': this.pending.add('confirm'); break;
+          case 'Enter': case 'NumpadEnter': this.pending.add('confirm'); break;
+          // Espaço também é o TURBO: só vale como "confirmar" nas cartelas
+          // (abertura, título, THE END). Na pausa/corrida ele não despausa.
+          case 'Space': if (this.onCard()) this.pending.add('confirm'); break;
           case 'Escape': this.pending.add('pause'); this.pending.add('back'); break;
           case 'KeyP': this.pending.add('pause'); break;
           case 'KeyF': this.pending.add('fullscreen'); break;
@@ -101,4 +104,10 @@ const Input = {
   },
 
   was(action) { return this.pressed.has(action); },
+
+  // Estamos numa cartela de tela cheia (fora da corrida e da pausa)?
+  onCard() {
+    const r = window.RHR && window.RHR.race;
+    return !r || r.state === 'intro' || r.state === 'title' || r.state === 'end';
+  },
 };

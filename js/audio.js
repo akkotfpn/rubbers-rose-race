@@ -28,6 +28,7 @@ const Sound = {
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp);
     comp.connect(ctx.destination);
+    this.comp = comp;
 
     // Buffer de ruído branco reutilizado por vários efeitos
     const len = ctx.sampleRate * 2;
@@ -35,9 +36,11 @@ const Sound = {
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 
+    this._initReverb();
     this._initEngine();
     this._initSkid();
     this._initRain();
+    this._initRumble();
     this.ready = true;
   },
 
@@ -72,10 +75,19 @@ const Sound = {
     this.eng = { o1, o2, lp, lfo, out };
   },
 
+  // pct = velocidade / velocidade máxima (o carro anda em m/s; 1.0 ≈ 150 km/h,
+  // até ~1.35 no turbo). O motor sobe de giro dentro de cada "marcha" e cai
+  // um pouco na troca, como um calhambeque de 3 marchas.
   setEngine(on, pct, throttle, boost) {
     if (!this.ready) return;
     const t = this.ctx.currentTime, e = this.eng;
-    const f = 42 + pct * 150 + throttle * 14 + (boost ? 45 : 0);
+    const GEARS = [0, 0.33, 0.66, 1.0];
+    let g = 0;
+    while (g < GEARS.length - 2 && pct > GEARS[g + 1]) g++;
+    const span = GEARS[g + 1] - GEARS[g];
+    const rev = Math.min(1.3, (pct - GEARS[g]) / span);       // giro dentro da marcha
+    const mix = 0.55 * (0.35 + rev * 0.65) + 0.45 * Math.min(pct, 1.35);
+    const f = 42 + mix * 150 + throttle * 14 + (boost ? 45 : 0);
     e.o1.frequency.setTargetAtTime(f, t, 0.06);
     e.o2.frequency.setTargetAtTime(f * 0.502, t, 0.06);
     e.lfo.frequency.setTargetAtTime(6 + pct * 26, t, 0.06);
@@ -113,14 +125,94 @@ const Sound = {
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
     const out = c.createGain(); out.gain.value = 0;
-    n.connect(hp); hp.connect(lp); lp.connect(out); out.connect(this.master);
+    const roof = c.createGain(); roof.gain.value = 1;     // abafado sob o viaduto
+    n.connect(hp); hp.connect(lp); lp.connect(out); out.connect(roof); roof.connect(this.master);
     n.start();
-    this.rain = { out };
+    this.rain = { out, roof };
   },
 
   setRain(v) {
     if (!this.ready) return;
     this.rain.out.gain.setTargetAtTime(v * 0.06, this.ctx.currentTime, 0.3);
+  },
+
+  // ---------- Eco sob o viaduto (ideia 367) ----------
+  // Reverberação por convolução com uma resposta ao impulso sintética
+  // (ruído decaindo + "tapas" de eco nas paredes de pedra), somada a um
+  // eco curto com realimentação. Tudo que passa pelo master alimenta o envio.
+  _initReverb() {
+    const c = this.ctx, sr = c.sampleRate;
+    const len = Math.floor(sr * 2.4);
+    const ir = c.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.6;
+      }
+      // reflexões iniciais (arcos de ferro e pilares)
+      for (const [ms, a] of [[23, 0.9], [41, 0.6], [67, 0.5], [97, 0.35], [131, 0.25]]) {
+        const k = Math.floor(sr * (ms + ch * 3) / 1000);
+        if (k < len) d[k] += a * (ch ? -1 : 1);
+      }
+    }
+    const conv = c.createConvolver(); conv.buffer = ir;
+    const send = c.createGain(); send.gain.value = 0;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160;
+    // eco curto ("slapback") com realimentação
+    const dly = c.createDelay(1); dly.delayTime.value = 0.13;
+    const fb = c.createGain(); fb.gain.value = 0.38;
+    const dlyLp = c.createBiquadFilter(); dlyLp.type = 'lowpass'; dlyLp.frequency.value = 2200;
+    this.master.connect(send);
+    send.connect(hp);
+    hp.connect(conv); conv.connect(this.comp);
+    hp.connect(dly); dly.connect(dlyLp); dlyLp.connect(fb); fb.connect(dly); dlyLp.connect(this.comp);
+    this.verb = { send };
+    this.tunnel = 0;
+  },
+
+  // 0 = céu aberto, 1 = bem debaixo do viaduto
+  setTunnel(v) {
+    if (!this.ready) return;
+    v = Math.max(0, Math.min(1, v));
+    if (Math.abs(v - this.tunnel) < 0.01) return;
+    this.tunnel = v;
+    const t = this.ctx.currentTime;
+    this.verb.send.gain.setTargetAtTime(v * 0.55, t, 0.08);
+    this.rain.roof.gain.setTargetAtTime(1 - v * 0.75, t, 0.1);
+  },
+
+  // ---------- Trepidação no paralelepípedo / calçada ----------
+  // Ruído grave "picado" por um LFO quadrado (pneu batendo nas pedras)
+  // + baque de baixa frequência. Ritmo acompanha a velocidade.
+  _initRumble() {
+    const c = this.ctx;
+    const n = this._noise();
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 3;
+    const chop = c.createGain(); chop.gain.value = 0.5;
+    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 12;
+    const lfoG = c.createGain(); lfoG.gain.value = 0.5;
+    lfo.connect(lfoG); lfoG.connect(chop.gain);
+    const thump = c.createOscillator(); thump.type = 'triangle'; thump.frequency.value = 55;
+    const thG = c.createGain(); thG.gain.value = 0.5;
+    const out = c.createGain(); out.gain.value = 0;
+    n.connect(lp); lp.connect(chop);
+    thump.connect(thG); thG.connect(chop);
+    chop.connect(out); out.connect(this.master);
+    n.start(); lfo.start(); thump.start();
+    this.rumble = { out, lfo, thump, lp, on: -1 };
+  },
+
+  // amount 0..1 (0 = asfalto liso), pct = velocidade relativa
+  setRumble(amount, pct = 0) {
+    if (!this.ready) return;
+    const r = this.rumble, t = this.ctx.currentTime;
+    const a = amount * Math.min(1, pct * 1.6);
+    if (a < 0.005 && r.on === 0) return;
+    r.on = a < 0.005 ? 0 : 1;
+    r.out.gain.setTargetAtTime(a * 0.35, t, 0.04);
+    r.lfo.frequency.setTargetAtTime(7 + pct * 26, t, 0.05);
+    r.thump.frequency.setTargetAtTime(45 + pct * 30, t, 0.05);
+    r.lp.frequency.setTargetAtTime(200 + pct * 260, t, 0.05);
   },
 
   // ---------- Efeitos pontuais ----------

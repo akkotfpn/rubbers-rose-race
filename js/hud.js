@@ -1,7 +1,10 @@
 // =============================================================
 // hud.js — Interface durante a corrida: volta, tempos, velocímetro
 // de ponteiro, medidor de turbo, letreiros de desenho animado
-// ("BONK!", "TURBO!") e a contagem regressiva de "líder de filme".
+// ("BONK!", "TURBO!"), a contagem regressiva de "líder de filme",
+// o minimapa art déco (ideia 415) e a cartelinha de trecho.
+// HUD.update também alimenta o som do ambiente: eco sob o viaduto
+// (ideia 367) e trepidação dos pneus na calçada.
 // =============================================================
 'use strict';
 
@@ -34,7 +37,17 @@ const HUD = {
       .paint(null, 2, '#9a9a9a');
   },
 
+  // ---- Estado do minimapa / cartelinha / som de ambiente ----
+  map: null,         // { frames[3], path, sc, ox, oy, minX, minZ, w, h }
+  secName: null,     // trecho atual
+  secCard: null,     // { text, t, max }
+  tunnel: 0,         // 0..1 suavizado (sob o viaduto)
+  rumble: 0,         // 0..1 suavizado (pneus no paralelepípedo)
+
   update(g, dt) {
+    this.updateAmbience(g, dt);
+    this.updateSection(g, dt);
+
     // ponteiro com mola: passa do ponto e treme um pouco
     const kmh = g.speed / g.maxSpeed * CONFIG.VEL_MAX_KMH;
     const target = (135 + Math.min(kmh, 240) / 240 * 270) * Math.PI / 180;
@@ -43,8 +56,53 @@ const HUD = {
     this.needle += this.needleV * dt;
   },
 
+  // Eco do viaduto e trepidação na calçada (só com a corrida rodando)
+  updateAmbience(g, dt) {
+    const p = g.player;
+    const live = p && !g.paused && (g.state === 'countdown' || g.state === 'race' || g.state === 'finish');
+    const tgtT = live ? this.tunnelAmount(g) : 0;
+    const tgtR = live && p.offroad && g.speed > 1 ? 1 : 0;
+    const k = Math.min(1, dt * 5);
+    this.tunnel += (tgtT - this.tunnel) * k;
+    this.rumble += (tgtR - this.rumble) * Math.min(1, dt * 12);
+    if (typeof Sound === 'undefined') return;
+    if (Sound.setTunnel) Sound.setTunnel(this.tunnel);
+    if (Sound.setRumble) Sound.setRumble(this.rumble, g.speedPct || 0);
+  },
+
+  // Quanto o carro está "debaixo do viaduto" (0..1).
+  // Usa as zonas 'tunnel' do mundo; se ninguém registrou nenhuma,
+  // estima pela geometria: reta da avenida (y≈0) perto de zNorte=125.
+  tunnelAmount(g) {
+    const Wd = window.RHR && window.RHR.World;
+    const p = g.player;
+    if (Wd && Wd.zones && Wd.zones.some(z => z.kind === 'tunnel')) return Wd.inZone(p.lapS, 'tunnel') ? 1 : 0;
+    const pos = p.pos;
+    if (!pos || pos.y > 5 || Math.abs(pos.x) > 20) return 0;
+    const dz = Math.abs(pos.z + 125);           // no Three.js, norte = -Z
+    return Util.clamp(1 - (dz - 7) / 12, 0, 1);
+  },
+
+  // Cartelinha de trecho: ao entrar num trecho novo, mostra o nome por ~2 s
+  updateSection(g, dt) {
+    if (this.secCard) {
+      this.secCard.t += dt;
+      if (this.secCard.t >= this.secCard.max) this.secCard = null;
+    }
+    if (!g.path || !g.player) return;
+    const name = g.path.sectionAt(g.player.lapS);
+    if (g.state !== 'race') { this.secName = name; if (g.state !== 'finish') this.secCard = null; return; }
+    if (name !== this.secName) {
+      this.secName = name;
+      this.secCard = { text: name.toUpperCase(), t: 0, max: 2.2 };
+    }
+  },
+
   draw(ctx, g, boil) {
     const { W, H } = CONFIG;
+
+    this.drawMinimap(ctx, g, boil);
+    this.drawSectionCard(ctx, boil);
 
     // ---- Volta e tempos (canto superior esquerdo) ----
     this.panel(ctx, 40, 36, 430, 170, boil);
@@ -96,6 +154,154 @@ const HUD = {
       this.text(ctx, m.text, 0, 0, m.size, 'center', '#f6f6f6', 14);
       ctx.restore();
     }
+  },
+
+  // ---------------------------------------------------------
+  // Minimapa art déco (planta vista de cima, norte = -Z para cima).
+  // O traçado é desenhado UMA vez em 3 quadros de boil; por quadro só
+  // desenhamos a imagem pronta e os pontinhos dos carros.
+  // ---------------------------------------------------------
+  buildMinimap(path) {
+    const w = 340, h = 300, pad = 34;
+    const N = path.N, P = path.P;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < N; i++) {
+      const x = P[i * 3], z = P[i * 3 + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const sc = Math.min((w - pad * 2) / (maxX - minX), (h - pad * 2) / (maxZ - minZ));
+    const ox = (w - (maxX - minX) * sc) / 2, oy = (h - (maxZ - minZ) * sc) / 2 + 4;
+    const m = { path, sc, ox, oy, minX, minZ, w, h, frames: [] };
+    const toMap = (x, z) => [ox + (x - minX) * sc, oy + (z - minZ) * sc];
+    const ptAt = s => { const i = Math.floor(path.wrap(s) / path.ds) % N; return toMap(P[i * 3], P[i * 3 + 2]); };
+
+    // trechos: pista inteira (fechada) e o viaduto (P9..P12) por cima
+    const STEP_M = 10;
+    const loop = [];
+    for (let s = 0; s < path.L; s += STEP_M) loop.push(ptAt(s));
+    const v0 = path.controlS[9] - 8, v1 = path.controlS[12] + 8;
+    const via = [];
+    for (let s = v0; s <= v1; s += STEP_M) via.push(ptAt(s));
+    via.push(ptAt(v1));
+
+    m.frames = boilFrames(w, h, (c, pen, i) => {
+      // moldura octogonal com cantos chanfrados + filete interno
+      const k = 22;
+      const oct = (x, y, ww, hh, kk) => [[x + kk, y], [x + ww - kk, y], [x + ww, y + kk], [x + ww, y + hh - kk], [x + ww - kk, y + hh], [x + kk, y + hh], [x, y + hh - kk], [x, y + kk]];
+      pen.poly(oct(4, 4, w - 8, h - 8, k), 40).paint('rgba(10,10,10,0.8)', 4, '#e6e6e6');
+      pen.poly(oct(12, 12, w - 24, h - 24, k - 6), 40).paint(null, 1.6, '#8a8a8a');
+      // leques de raios nos cantos (sunburst art déco)
+      for (const [cx, cy, sx, sy] of [[12, 12, 1, 1], [w - 12, 12, -1, 1], [12, h - 12, 1, -1], [w - 12, h - 12, -1, -1]]) {
+        for (let r = 0; r < 4; r++) {
+          const a = (r + 0.5) / 4 * Math.PI / 2;
+          pen.line([[cx + sx * 10, cy + sy * 10], [cx + sx * (10 + Math.cos(a) * 22), cy + sy * (10 + Math.sin(a) * 22)]], 100).paint(null, 1.4, '#9a9a9a');
+        }
+      }
+      // pista: contorno preto grosso + miolo claro
+      pen.amp = 0.7;
+      pen.smooth(loop, true).paint(null, 13, '#000');
+      pen.smooth(loop, true).paint(null, 7, '#cfcfcf');
+      // viaduto passando POR CIMA: "corta" a reta com uma faixa preta larga
+      pen.smooth(via, false).paint(null, 17, '#000');
+      pen.smooth(via, false).paint(null, 8, '#8c8c8c');
+      // trilhos/treliça: risquinhos perpendiculares ao longo do viaduto
+      c.save();
+      c.strokeStyle = '#111'; c.lineWidth = 1.6;
+      for (let j = 1; j < via.length - 1; j++) {
+        const [ax, ay] = via[j - 1], [bx, by] = via[j + 1];
+        const l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l * 4, ny = (bx - ax) / l * 4;
+        c.beginPath(); c.moveTo(via[j][0] - nx, via[j][1] - ny); c.lineTo(via[j][0] + nx, via[j][1] + ny); c.stroke();
+      }
+      c.restore();
+      pen.amp = 1.2;
+      // linha de largada (xadrez) em s = 0
+      const [sx0, sy0] = ptAt(0), [sx1, sy1] = ptAt(6);
+      const l = Math.hypot(sx1 - sx0, sy1 - sy0) || 1, nx = -(sy1 - sy0) / l, ny = (sx1 - sx0) / l;
+      for (let q = -2; q < 2; q++) {
+        c.fillStyle = q % 2 ? '#000' : '#fff';
+        c.beginPath();
+        c.arc(sx0 + nx * (q + 0.5) * 4, sy0 + ny * (q + 0.5) * 4, 2.6, 0, Math.PI * 2);
+        c.fill();
+      }
+      // rosa dos ventos: seta do norte
+      const nxp = w - 40, nyp = 48;
+      pen.poly([[nxp, nyp - 16], [nxp + 7, nyp + 6], [nxp, nyp + 1], [nxp - 7, nyp + 6]], 100).paint('#e6e6e6', 1.5, '#000');
+      c.font = `bold 15px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      pen.text('N', nxp, nyp + 18, '#e6e6e6', '#000', 3);
+    }, 3, 1.2, 415);
+    this.map = m;
+  },
+
+  drawMinimap(ctx, g, boil) {
+    const path = g.path;
+    if (!path || !path.P) return;
+    if (!this.map || this.map.path !== path) this.buildMinimap(path);
+    const m = this.map;
+    const x0 = CONFIG.W - 40 - m.w, y0 = 36;
+    ctx.drawImage(m.frames[boil % 3], x0, y0);
+    const Wd = window.RHR && window.RHR.World;
+    const cars = (Wd && Wd.cars && Wd.cars.length) ? Wd.cars : [g.player];
+    // rivais primeiro (cinza), jogador por cima (branco, com anel pulsando)
+    for (const c of cars) {
+      if (!c || !c.pos || c === g.player) continue;
+      const px = x0 + m.ox + (c.pos.x - m.minX) * m.sc, py = y0 + m.oy + (c.pos.z - m.minZ) * m.sc;
+      ctx.fillStyle = '#7a7a7a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    const p = g.player;
+    if (p && p.pos) {
+      const px = x0 + m.ox + (p.pos.x - m.minX) * m.sc, py = y0 + m.oy + (p.pos.z - m.minZ) * m.sc;
+      const pulse = 9 + (g.time * 2 % 1) * 9;
+      ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - (g.time * 2 % 1))})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(px, py, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // nariz: risquinho na direção do carro
+      if (p.heading) {
+        const hl = Math.hypot(p.heading.x, p.heading.z) || 1;
+        ctx.beginPath(); ctx.moveTo(px, py);
+        ctx.lineTo(px + p.heading.x / hl * 14, py + p.heading.z / hl * 14); ctx.stroke();
+      }
+    }
+  },
+
+  // ---------------------------------------------------------
+  // Cartelinha de cinema mudo com o nome do trecho
+  // ---------------------------------------------------------
+  drawSectionCard(ctx, boil) {
+    const c = this.secCard;
+    if (!c) return;
+    const { W } = CONFIG;
+    const t = c.t, max = c.max;
+    const a = Math.min(1, t / 0.18, (max - t) / 0.35);
+    if (a <= 0) return;
+    const pop = t < 0.18 ? Util.lerp(0.6, 1.06, t / 0.18) : Util.lerp(1.06, 1, Math.min(1, (t - 0.18) / 0.12));
+    ctx.save();
+    ctx.font = `bold 46px ${FONT}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '5px';
+    const tw = ctx.measureText(c.text).width;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    const w = Math.max(420, tw + 140), h = 118;
+    const cx = W / 2, cy = 150;
+    ctx.globalAlpha = a * (0.94 + Math.random() * 0.06);   // cintila como projetor
+    ctx.translate(cx, cy);
+    ctx.scale(pop, pop);
+    const p = new Pen(ctx, 7000 + boil, 1.3);
+    p.rect(-w / 2, -h / 2, w, h).paint('rgba(8,8,8,0.9)', 5, '#e8e8e8');
+    p.rect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20).paint(null, 1.8, '#a8a8a8');
+    // losangos nas pontas e filete
+    for (const sx of [-1, 1]) {
+      const x = sx * (w / 2 - 34);
+      p.poly([[x, -9], [x + 9, 0], [x, 9], [x - 9, 0]], 100).paint('#dcdcdc', 1.5);
+    }
+    ctx.font = `italic 20px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    p.text('~ entrando em ~', 0, -30, '#bdbdbd');
+    ctx.font = `bold 46px ${FONT}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '5px';
+    p.text(c.text, 0, 14, '#f2f2f2', '#000', 6);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.restore();
   },
 
   // Contagem regressiva como o "líder" (countdown) de rolo de filme

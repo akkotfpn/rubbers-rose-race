@@ -1,11 +1,15 @@
 // =============================================================
 // screens.js — Cartelas de cinema mudo: abertura do estúdio,
 // título, pausa e "THE END". Todas com moldura ornamentada tremida.
+// Etapa 2: a cena 3D é desenhada por baixo desta camada, então o
+// título e o THE END usam cartelas semitransparentes e deixam a
+// cidade na chuva aparecer ao fundo. A abertura continua opaca.
 // =============================================================
 'use strict';
 
 const Screens = {
   bg: null,
+  veil: null,
 
   init(ctx) {
     const { W, H } = CONFIG;
@@ -14,6 +18,26 @@ const Screens = {
     this.bg.addColorStop(0, '#3a3a3a');
     this.bg.addColorStop(0.55, '#1b1b1b');
     this.bg.addColorStop(1, '#060606');
+    // Véu sobre a cena 3D: centro quase limpo, bordas escuras (vinheta de cartela)
+    this.veil = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 1.0);
+    this.veil.addColorStop(0, 'rgba(0,0,0,0.18)');
+    this.veil.addColorStop(0.7, 'rgba(0,0,0,0.5)');
+    this.veil.addColorStop(1, 'rgba(0,0,0,0.88)');
+  },
+
+  // Escurece a cena 3D por trás (em vez de fundo opaco)
+  dim(ctx) {
+    ctx.fillStyle = this.veil;
+    ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+  },
+
+  // Painel de vidro fosco com filete duplo, para o texto ficar legível
+  card(ctx, x, y, w, h, boil, alpha = 0.72) {
+    const p = new Pen(ctx, 3500 + boil, 1.6);
+    const k = 28;
+    const oct = (a, b, ww, hh, kk) => [[a + kk, b], [a + ww - kk, b], [a + ww, b + kk], [a + ww, b + hh - kk], [a + ww - kk, b + hh], [a + kk, b + hh], [a, b + hh - kk], [a, b + kk]];
+    p.poly(oct(x, y, w, h, k), 50).paint(`rgba(8,8,8,${alpha})`, 5, '#e8e8e8');
+    p.poly(oct(x + 14, y + 14, w - 28, h - 28, k - 8), 50).paint(null, 2, '#a8a8a8');
   },
 
   // Moldura dupla com cantoneiras art déco
@@ -80,8 +104,10 @@ const Screens = {
   // ---- Título ----
   title(ctx, t, boil) {
     const { W, H } = CONFIG;
-    this.clear(ctx);
+    // a cidade 3D (com o carro passeando sozinho) aparece ao fundo
+    this.dim(ctx);
     this.frame(ctx, boil);
+    this.card(ctx, 860, 150, 800, 720, boil);
     // retrato do gato balançando no ritmo (bounce de desenho animado)
     const bob = Math.abs(Math.sin(t * 4)) * -18;
     const squash = 1 + Math.sin(t * 8) * 0.03;
@@ -102,8 +128,10 @@ const Screens = {
       const btn = Input.usingPad ? 'pressione  Ⓐ  para correr' : 'pressione  ENTER  para correr';
       this.t(ctx, btn, cx, 800, 46, boil, { stroke: '#000', lw: 6 });
     }
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(160, H - 145, W - 320, 50);
     this.t(ctx, 'Setas/WASD dirigir · Espaço turbo · Shift drift · H buzina · Esc pausa · F tela cheia · M som',
-      W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#a8a8a8' });
+      W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#bdbdbd' });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
   },
 
@@ -117,14 +145,19 @@ const Screens = {
     p.rect(W / 2 - 462, H / 2 - 212, 924, 424).paint(null, 2.5, '#bdbdbd');
     this.t(ctx, 'INTERVALO', W / 2, H / 2 - 110, 110, boil, { spacing: 8, stroke: '#000', lw: 10 });
     this.divider(ctx, W / 2, H / 2 - 20, 520, boil);
-    this.t(ctx, 'ENTER / Esc — continuar', W / 2, H / 2 + 50, 40, boil, { weight: 'normal' });
+    // Espaço é turbo: na pausa ele NÃO continua (evita despausar sem querer)
+    this.t(ctx, Input.usingPad ? 'Start / Ⓐ — continuar' : 'ENTER / Esc — continuar', W / 2, H / 2 + 50, 40, boil, { weight: 'normal' });
     this.t(ctx, 'R — reiniciar corrida', W / 2, H / 2 + 110, 40, boil, { weight: 'normal' });
   },
 
   // ---- Final: cartela "THE END" ----
   end(ctx, t, boil, g) {
     const { W, H } = CONFIG;
+    // fundo de projetor translúcido: a cidade fica visível, bem escura
+    ctx.save();
+    ctx.globalAlpha = 0.86;
     this.clear(ctx);
+    ctx.restore();
     this.frame(ctx, boil);
     const s = t < 0.5 ? Util.easeOut(0.4, 1, t / 0.5) : 1;
     ctx.save();
