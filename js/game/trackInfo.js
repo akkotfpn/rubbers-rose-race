@@ -14,8 +14,8 @@ export const GRAV = 9.8;
 
 // ---- Parâmetros de aderência (m/s²) — usados pelo carro E pelo perfil ----
 export const GRIP = {
-  road: 19,          // aderência lateral no asfalto molhado (≈1,9 g, arcade)
-  curb: 11,          // na calçada
+  road: 16,          // aderência dos pneus no asfalto molhado (μ ≈ 1,6, arcade-sim)
+  curb: 10,          // na calçada
   driftMul: 1.3,     // o drift segura mais a curva (mas gasta velocidade)
 };
 
@@ -65,7 +65,7 @@ export function getTrackInfo(path) {
 
   // ---- Perfil de velocidade do piloto automático ----
   const vmax = new Float32Array(N);
-  const margin = 0.8;                              // usa só 80% da aderência
+  const margin = 0.55;                             // usa só 55% da aderência na linha (folga p/ correções)
   for (let i = 0; i < N; i++) {
     const k = Ksm[i];
     const kd = k / Math.max(0.4, 1 - k * line[i]);  // curvatura na linha escolhida
@@ -76,7 +76,7 @@ export function getTrackInfo(path) {
     vmax[i] = ak < 1e-5 ? 99 : Math.min(99, Math.sqrt(g / ak));
   }
   // Frenagem antecipada: anda para trás limitando v² ≤ v_próx² + 2·a·ds
-  const brakeA = 22;                               // m/s² (o carro freia ~40; folga)
+  const brakeA = 11;                               // m/s² (o carro freia ~15 com ABS; folga)
   for (let pass = 0; pass < 2; pass++) {
     for (let i = N - 1; i >= 0; i--) {
       const nx = vmax[idx(i + 1)];

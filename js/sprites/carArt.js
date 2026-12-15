@@ -204,6 +204,9 @@ function drawGlove(p, c, x, y, s, k = 1) {
 // placa e o piloto. Retorna as 5 vistas.
 // =============================================================
 const TRACK = 152, WR = 62, TW = 34, AX_R = -150, AX_F = 185;
+// As rodas NÃO entram mais no desenho: são desenhadas à parte (billboard.js,
+// shader) para esterçar e girar de verdade. Medidas em px (125 px = 1 m).
+export const WHEELS = { track: TRACK, radius: WR, halfWidth: TW, rearZ: AX_R, frontZ: AX_F, elev: 10 };
 
 export function jalopyViews(spec) {
   const make = (theta) => (c, p, i, opts = {}) => drawJalopy(c, p, theta, opts, spec);
@@ -221,7 +224,7 @@ function drawJalopy(c, p, theta, opts, S) {
     const pts = [];
     ring([cx - TW, WR, az], [0, 1, 0], [0, 0, 1], WR, 18, pts);
     ring([cx + TW, WR, az], [0, 1, 0], [0, 0, 1], WR, 18, pts);
-    add(pr.depth(cx, WR, az), () => {
+    if (!S.drawWheels) { /* rodas separadas (billboard.js) */ } else add(pr.depth(cx, WR, az), () => {
       p.smooth(pr.hull(pts), true).paint('#141414', 6);
       // cubo com raios na face de fora
       face(c, pr, [cx + s * TW, WR, az], [0, 0, s], [0, -1, 0], [s, 0, 0], () => {

@@ -22,7 +22,7 @@ e acesse http://localhost:8137.
 | Frear | ↓ / S | LT ou X |
 | Dirigir | ← → / A D | Analógico esq. / direcional |
 | Turbo | Shift | B |
-| Pulo + drift (segure e vire; solte para o mini-turbo) | Espaço | LB / RB |
+| Freio de mão (solta a traseira: drift) | Espaço | LB / RB |
 | Buzina | H | Y |
 | Pausa | Esc / P | Start |
 | Tela cheia | F (ou duplo clique) | — |

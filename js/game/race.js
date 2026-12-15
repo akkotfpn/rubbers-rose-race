@@ -158,6 +158,10 @@ export class Race {
 
   updateRace(dt) {
     const p = this.player;
+    // contramão: avisa depois de ~1 s andando para trás na pista
+    this.wrongT = p.wrongWay ? (this.wrongT || 0) + dt : 0;
+    if (this.wrongT > 1 && !this.wrongShown) { this.wrongShown = true; this.say('CONTRAMÃO!', 90); }
+    if (this.wrongT === 0) this.wrongShown = false;
 
     // Pausa de impacto (hit-stop): congela a corrida por alguns quadros
     if (this.hitStop > 0) {
@@ -222,8 +226,7 @@ export class Race {
       Sound.whoosh();
       this.say(['', 'ZUM!', 'ZUUM!', 'ZUUUUM!'][p.miniLevel] || 'ZUM!', 80 + 15 * p.miniLevel, CONFIG.W / 2, CONFIG.H * 0.3);
     }
-    else if (e === 'hop') Sound.beep(520, 0.06, 'square');
-    else if (e === 'sparkUp') Sound.beep([0, 660, 880, 1175][p.sparkLevel] || 660, 0.09, 'triangle'); else if (e === 'crash') {
+    else if (e === 'crash') {
       const hit = p.hit || { kind: 'obj', power: 0.5 };
       Sound.bonk(); this.later(0.06, () => Sound.boing());
       const words = hit.kind === 'wall' ? ['BOING!', 'CRASH!'] : ['BONK!', 'CRASH!'];

@@ -69,6 +69,7 @@ export class CameraRig {
 
     this.pos = new THREE.Vector3();
     this.mode = '';
+    this.camYaw = 0; this.camYawV = 0;   // ângulo da câmera em relação à pista
     this.first = true;
     this.cine = { shot: 0, t: 0, s: 0 };
     this._f = {}; this._g = {};
@@ -132,42 +133,46 @@ export class CameraRig {
   // ---------------------------------------------------------
   updateChase(car, dt, race) {
     const p = this.path;
-    const f = p.sample(car.s, this._f);
     const spd = car.speedPct || 0;
     const boost = car.boosting ? 1 : 0;
 
-    // Alvos: mais longe e um pouco mais baixo em alta velocidade e no turbo
+    // Direção da câmera (estilo Forza): segue o NARIZ com atraso; em
+    // derrapagem puxa para a direção do movimento (vê o carro de lado).
+    // Em coordenadas de pista: ângulo relativo à rua (pode dar 360°).
+    const mv = car.speed > 6 ? car.psi + (car.slip || 0) * 0.6 : car.psi;
+    if (this.first) { this.camYaw = mv; this.camYawV = 0; }
+    const dy = Math.atan2(Math.sin(mv - this.camYaw), Math.cos(mv - this.camYaw));
+    let yT = this.camYaw + dy;
+    [this.camYaw, this.camYawV] = spring(this.camYaw, this.camYawV, yT, 6, dt);
+
     const backT = this.back + spd * 1.6 + boost * 1.4;
     const hT = this.height + spd * 0.25 - boost * 0.25;
-    const half = f.width / 2;
-    const dT = clamp(car.d * 0.6, -(half + 1.5), half + 1.5);
-
     if (this.first) {
-      this.lag = backT; this.ch = hT; this.cd = dT;
-      this.lagV = this.chV = this.cdV = this.rollV = this.fovV = 0;
+      this.lag = backT; this.ch = hT;
+      this.lagV = this.chV = this.rollV = this.fovV = 0;
       this.fov = this.baseFov; this.roll = 0;
     }
     [this.lag, this.lagV] = spring(this.lag, this.lagV, backT, 5, dt);
-    [this.cd, this.cdV] = spring(this.cd, this.cdV, dT, 4.5, dt);
     [this.ch, this.chV] = spring(this.ch, this.chV, hT, 5, dt);
     this.lag = clamp(this.lag, 4, 14);
 
-    const camS = car.s - this.lag;
+    // atrás do carro, ao longo do ângulo da câmera (preso ao corredor da pista)
+    const cy = Math.cos(this.camYaw), sy = Math.sin(this.camYaw);
+    const camS = car.s - this.lag * cy;
     const g = p.sample(camS, this._g);
-    const cd = clamp(this.cd, -(g.width / 2 + 2), g.width / 2 + 2);
+    const cd = clamp(car.d - this.lag * sy, -(g.width / 2 + 3), g.width / 2 + 3);
     const ch = this.safeH(camS, this.ch);
     p.toWorld(camS, cd, ch, this.pos);
 
-    // Mira: à frente do carro, puxada para dentro da curva que vem aí
-    const ah = p.sample(car.s + this.lookAhead + spd * 6, this._v._s || (this._v._s = {}));
-    const inward = clamp(ah.curvature * 60, -2.5, 2.5);
-    const lookS = car.s + this.lookAhead + spd * 6;
-    const look = p.toWorld(lookS, car.d * 0.7 + inward, this.safeH(lookS, this.lookH), this._w);
+    // mira à frente do carro, na direção da câmera
+    const LA = this.lookAhead + spd * 6;
+    const lookS = car.s + LA * cy;
+    const look = p.toWorld(lookS, car.d + LA * sy * 0.9, this.safeH(lookS, this.lookH), this._w);
     if (this.first) { this.look.copy(look); this.lookV.set(0, 0, 0); }
-    for (const k of ['x', 'y', 'z']) [this.look[k], this.lookV[k]] = spring(this.look[k], this.lookV[k], look[k], 9, dt);
+    for (const k of ['x', 'y', 'z']) [this.look[k], this.lookV[k]] = spring(this.look[k], this.lookV[k], look[k], 10, dt);
 
     // Roll: banking da pista sob a câmera + um pouco no drift
-    const rollT = -g.bank * 0.85 + (car.drifting ? car.driftDir * 0.035 : 0) + (car.tilt || 0) * 0.15;
+    const rollT = -g.bank * 0.85 * Math.cos(this.camYaw) + (car.tilt || 0) * 0.15;
     [this.roll, this.rollV] = spring(this.roll, this.rollV, rollT, 4, dt);
 
     // FOV: abre no turbo, fecha suave
