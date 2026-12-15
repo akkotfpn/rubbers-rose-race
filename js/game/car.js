@@ -38,6 +38,7 @@ export const HANDLING = {
   yawResp: 12,         // rapidez do nariz para seguir o volante (1/s): alto = leve
   selfAlign: 4,        // realinhamento do nariz sem volante (1/s)
   tireStiff: 9,        // quão forte o pneu puxa a velocidade para o nariz
+  curveCarry: 0.65,    // fração da curva que a rua faz sozinha (0 = simulação pura)
   laneAssist: 0.8,     // alinhamento suave com a rua sem volante (1/s)
   carHalfLen: 1.9,     // metade do comprimento (colisão), m
   carHalfWid: 1.0,     // metade da largura (colisão), m
@@ -160,6 +161,8 @@ export class Car {
     let grip = this.offroad ? GRIP.curb : GRIP.road;
     const vs0 = v * Math.cos(this.phi);
     const wt = kd * vs0;                                    // giro da pista (rad/s)
+    // a rua "carrega" parte da curva (arcade): o jogador só completa o resto
+    const wtFree = wt * (1 - H.curveCarry);
     this.need = v * v * kd - GRAV * Math.sin(f.bank);       // p/ câmera e animação
     // banking: o lado baixo "ajuda" a curva para aquele lado
     const bankA = GRAV * Math.sin(f.bank);
@@ -181,7 +184,7 @@ export class Car {
       const wMax = Math.min(vv * H.steerLock / H.wheelBase, (grip * H.steerOver) / vv);
       const wT = steer * wMax;
       this.yawRate += (wT - this.yawRate) * Math.min(1, dt * H.yawResp);
-      this.psi += (this.yawRate - wt) * dt;
+      this.psi += (this.yawRate - wtFree) * dt;
       // sem volante, o nariz se realinha com o movimento (estabilidade)
       if (Math.abs(steer) < 0.1) this.psi += (this.phi - this.psi) * Math.min(1, dt * H.selfAlign);
       // ajuda leve para teclado: sem volante, carro e movimento alinham
@@ -190,7 +193,7 @@ export class Car {
       // os pneus puxam a velocidade para o nariz, limitados pela aderência
       let aLat = (this.psi - this.phi) * vv * H.tireStiff;
       aLat = clamp(aLat, -gripL, gripR);
-      this.phi += (aLat / vv - wt) * dt;
+      this.phi += (aLat / vv - wtFree) * dt;
     }
     this.phi = clamp(this.phi, -1.1, 1.1);
     this.psi = clamp(this.psi, this.phi - 1.2, this.phi + 1.2);
@@ -397,7 +400,7 @@ export class Car {
     const kd = k / Math.max(0.4, 1 - k * this.d);
     const vv = Math.max(v, 1);
     const phiT = Math.atan2(dT - this.d, la);
-    const wWant = kd * vv * Math.cos(this.phi) + (phiT - this.psi) * 3.5;
+    const wWant = kd * vv * Math.cos(this.phi) * (1 - H.curveCarry) + (phiT - this.psi) * 3.5;
     const grip = this.offroad ? GRIP.curb : GRIP.road;
     const wMax = Math.min(vv * H.steerLock / H.wheelBase, (grip * H.steerOver) / vv);
     const steer = clamp(wWant / wMax, -1, 1);
