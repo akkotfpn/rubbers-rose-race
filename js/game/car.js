@@ -152,6 +152,7 @@ export class Car {
     const throttle = clamp(inp.throttle || 0, 0, 1);
     const brake = clamp(inp.brake || 0, 0, 1);
     this.handbrake = !!inp.drift;
+    this.hold = !!inp.hold;          // largada/chegada: parado, sem ré
 
     // ---- Turbo: gasta o medidor; derrapar recarrega ----
     if (inp.turbo && this.turbo > 0.02 && this.vx > this.maxSpeed * 0.1) {
@@ -241,7 +242,7 @@ export class Car {
     const max = this.maxSpeed;
     const pct = vx / max;
     let drive = 0, brk = 0;
-    const reversing = brake > 0 && vx < 1.5 && throttle === 0;
+    const reversing = brake > 0 && vx < 1.5 && throttle === 0 && !this.hold;
     if (this.boosting) drive += m * this.accel * 2.2 * Math.max(0, 1 - pct / 1.35);
     else if (throttle > 0) drive += m * this.accel * throttle * Math.max(0, 1 - 0.35 * pct * pct) * (pct > 1 ? 0 : 1);
     if (reversing) drive -= m * this.accel * 0.6 * brake * (vx > -this.reverseMax ? 1 : 0);
@@ -308,6 +309,7 @@ export class Car {
     if (v < 4) { const k = 1 - v / 4; r += (rGeo - r) * k; vy *= 1 - k * 0.5; }
     // ré não passa do limite; parado não anda sozinho
     if (Math.abs(vx) < 0.05 && throttle === 0 && !reversing) vx = 0;
+    if (this.hold && Math.abs(vx) < 0.5) { vx = 0; vy *= 0.5; r *= 0.5; }
     if (this.miniT > 0) this.miniT -= h;
 
     // ---- Corpo → pista ----

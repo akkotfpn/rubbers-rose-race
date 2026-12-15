@@ -12,7 +12,8 @@
 import { World } from '../core/world.js';
 import { Car } from './car.js';
 
-const NEUTRAL = Object.freeze({ steer: 0, throttle: 0, brake: 1, turbo: false, drift: false });
+// hold = freio de estacionamento: segura o carro parado (nunca engata a ré)
+const NEUTRAL = Object.freeze({ steer: 0, throttle: 0, brake: 1, turbo: false, drift: false, hold: true });
 
 export class Race {
   constructor(path) {

@@ -19,7 +19,10 @@ export const toThree = (x, zNorth, y) => new THREE.Vector3(x, y, -zNorth);
 
 // Pontos de controle da "Avenida da Meia-Noite" (sentido horário visto de cima).
 // bank: inclinação em graus (positivo = lado direito mais baixo, para curva à direita).
-// width: largura total do asfalto em metros.
+// width: largura total do asfalto em metros (antes da escala abaixo).
+// Pista larga, estilo kart moderno: cabe um pelotão inteiro lado a lado
+// (pensando no multiplayer). Todo o cenário lê a largura daqui.
+export const WIDTH_SCALE = 1.5;
 export const CONTROL_POINTS = [
   { id: 'P0',  x: 0,    z: 0,    y: 0,  width: 14, bank: 0, name: 'Praça do Relógio' },
   { id: 'P1',  x: 0,    z: 120,  y: 0,  width: 14, bank: 0, name: 'Reta da Avenida' },
@@ -89,7 +92,7 @@ export class TrackPath {
       let t = ((s - a + this.L) % this.L) / span;
       t = t * t * (3 - 2 * t); // smoothstep
       const p0 = points[k], p1 = points[(k + 1) % n];
-      this.W[i] = p0.width + (p1.width - p0.width) * t;
+      this.W[i] = (p0.width + (p1.width - p0.width) * t) * WIDTH_SCALE;
       this.B[i] = THREE.MathUtils.degToRad(p0.bank + (p1.bank - p0.bank) * t);
     }
 
