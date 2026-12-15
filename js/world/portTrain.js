@@ -342,7 +342,7 @@ function trainSound(tr, info, dt) {
   if (!b) return;
   const c = Sound.ctx, t = c.currentTime;
   if (!info) { b.gain.gain.setTargetAtTime(0, t, 0.3); return; }
-  const vol = 1 / (1 + Math.pow(info.dist / 45, 2));
+  const vol = 0.4 / (1 + Math.pow(info.dist / 45, 2));   // (0,4: não estoura perto do trem)
   b.gain.gain.setTargetAtTime(vol, t, 0.1);
   if (b.pan) b.pan.pan.setTargetAtTime(info.pan, t, 0.1);
   b.chuffT += dt;

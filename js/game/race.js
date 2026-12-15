@@ -199,7 +199,7 @@ export class Race {
     this.updatePlaces();
 
     Sound.setEngine(true, p.speedPct, pInp.throttle || 0, p.boosting);
-    Sound.setSkid(p.drifting ? 0.6 + p.speedPct * 0.4 : Math.min(0.5, p.sliding * 0.05));
+    Sound.setSkid(p.drifting ? 0.4 + p.speedPct * 0.3 : Math.min(0.35, p.sliding * 0.04));
     if (typeof Sound.setRumble === 'function') Sound.setRumble(p.offroad ? 1 : 0, p.speedPct);
     Sound.setRain(1);
     this.tickWorld(dt);

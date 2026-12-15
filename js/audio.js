@@ -27,9 +27,17 @@ const Sound = {
 
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.volume;
+    // Cadeia de saída: filtro "rádio de época" (corta o chiado agudo que
+    // estoura) → compressor suave → limitador → alto-falante.
+    const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 6500; warm.Q.value = 0.5;
     const comp = ctx.createDynamicsCompressor();
-    this.master.connect(comp);
-    comp.connect(ctx.destination);
+    comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 3;
+    comp.attack.value = 0.008; comp.release.value = 0.25;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20;
+    lim.attack.value = 0.002; lim.release.value = 0.1;
+    const outG = ctx.createGain(); outG.gain.value = 0.85;
+    this.master.connect(warm); warm.connect(comp); comp.connect(lim); lim.connect(outG); outG.connect(ctx.destination);
     this.comp = comp;
 
     // Buffer de ruído branco reutilizado por vários efeitos
@@ -79,10 +87,11 @@ const Sound = {
     const c = this.ctx;
     const o1 = c.createOscillator(); o1.type = 'sawtooth';
     const o2 = c.createOscillator(); o2.type = 'square';
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 5;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 1.4;
     const amp = c.createGain(); amp.gain.value = 0.55;
-    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 8;
-    const lfoG = c.createGain(); lfoG.gain.value = 0.4;
+    // LFO senoidal (a quadrada dava estalos = som "estourado")
+    const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 8;
+    const lfoG = c.createGain(); lfoG.gain.value = 0.22;
     lfo.connect(lfoG); lfoG.connect(amp.gain);
     const out = c.createGain(); out.gain.value = 0;
     o1.connect(lp); o2.connect(lp); lp.connect(amp); amp.connect(out); out.connect(this.master);
@@ -106,20 +115,20 @@ const Sound = {
     e.o1.frequency.setTargetAtTime(f, t, 0.06);
     e.o2.frequency.setTargetAtTime(f * 0.502, t, 0.06);
     e.lfo.frequency.setTargetAtTime(6 + pct * 26, t, 0.06);
-    e.lp.frequency.setTargetAtTime(350 + pct * 1300 + throttle * 400, t, 0.06);
-    e.out.gain.setTargetAtTime(on ? 0.12 + throttle * 0.07 : 0, t, 0.1);
+    e.lp.frequency.setTargetAtTime(300 + pct * 900 + throttle * 250, t, 0.06);
+    e.out.gain.setTargetAtTime(on ? 0.13 + throttle * 0.07 : 0, t, 0.1);
   },
 
   // Derrapagem: ruído em banda + um "guincho" com vibrato
   _initSkid() {
     const c = this.ctx;
     const n = this._noise();
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 2.5;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 1.2;
     const sq = c.createOscillator(); sq.type = 'triangle'; sq.frequency.value = 950;
     const vib = c.createOscillator(); vib.frequency.value = 23;
     const vibG = c.createGain(); vibG.gain.value = 60;
     vib.connect(vibG); vibG.connect(sq.frequency);
-    const sqG = c.createGain(); sqG.gain.value = 0.25;
+    const sqG = c.createGain(); sqG.gain.value = 0.1;
     const out = c.createGain(); out.gain.value = 0;
     n.connect(bp); bp.connect(out);
     sq.connect(sqG); sqG.connect(out);
@@ -130,7 +139,7 @@ const Sound = {
 
   setSkid(amount) {
     if (!this.ready) return;
-    this.skid.out.gain.setTargetAtTime(amount * 0.22, this.ctx.currentTime, 0.05);
+    this.skid.out.gain.setTargetAtTime(amount * 0.14, this.ctx.currentTime, 0.08);
   },
 
   // Chuva: ruído filtrado bem baixinho
@@ -148,7 +157,7 @@ const Sound = {
 
   setRain(v) {
     if (!this.ready) return;
-    this.rain.out.gain.setTargetAtTime(v * 0.06, this.ctx.currentTime, 0.3);
+    this.rain.out.gain.setTargetAtTime(v * 0.045, this.ctx.currentTime, 0.3);
   },
 
   // ---------- Eco sob o viaduto (ideia 367) ----------
@@ -204,7 +213,7 @@ const Sound = {
     const n = this._noise();
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 3;
     const chop = c.createGain(); chop.gain.value = 0.5;
-    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 12;
+    const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 12;
     const lfoG = c.createGain(); lfoG.gain.value = 0.5;
     lfo.connect(lfoG); lfoG.connect(chop.gain);
     const thump = c.createOscillator(); thump.type = 'triangle'; thump.frequency.value = 55;
@@ -224,7 +233,7 @@ const Sound = {
     const a = amount * Math.min(1, pct * 1.6);
     if (a < 0.005 && r.on === 0) return;
     r.on = a < 0.005 ? 0 : 1;
-    r.out.gain.setTargetAtTime(a * 0.35, t, 0.04);
+    r.out.gain.setTargetAtTime(a * 0.18, t, 0.04);
     r.lfo.frequency.setTargetAtTime(7 + pct * 26, t, 0.05);
     r.thump.frequency.setTargetAtTime(45 + pct * 30, t, 0.05);
     r.lp.frequency.setTargetAtTime(200 + pct * 260, t, 0.05);
@@ -239,7 +248,7 @@ const Sound = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   },
 
-  beep(freq = 440, dur = 0.18, type = 'square', vol = 0.25) {
+  beep(freq = 440, dur = 0.18, type = 'square', vol = 0.12) {
     if (!this.ready) return;
     const c = this.ctx, t = c.currentTime;
     const o = c.createOscillator(); o.type = type; o.frequency.value = freq;
@@ -261,7 +270,7 @@ const Sound = {
     const vg = c.createGain(); vg.gain.value = 55;
     vib.connect(vg); vg.connect(o.frequency);
     const g = c.createGain();
-    this._env(g, t, 0.45, 0.01, 0.75);
+    this._env(g, t, 0.24, 0.01, 0.75);
     o.connect(g); g.connect(this.master);
     o.start(t); vib.start(t); o.stop(t + 0.8); vib.stop(t + 0.8);
   },
@@ -273,12 +282,12 @@ const Sound = {
     const o = c.createOscillator(); o.type = 'square';
     o.frequency.setValueAtTime(180, t);
     o.frequency.exponentialRampToValueAtTime(50, t + 0.2);
-    const g = c.createGain(); this._env(g, t, 0.35, 0.005, 0.22);
+    const g = c.createGain(); this._env(g, t, 0.2, 0.005, 0.22);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
     o.connect(lp); lp.connect(g); g.connect(this.master);
     o.start(t); o.stop(t + 0.25);
     const n = this._noise();
-    const ng = c.createGain(); this._env(ng, t, 0.3, 0.002, 0.08);
+    const ng = c.createGain(); this._env(ng, t, 0.14, 0.002, 0.08);
     n.connect(ng); ng.connect(this.master);
     n.start(t); n.stop(t + 0.1);
   },
@@ -294,8 +303,8 @@ const Sound = {
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 6;
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.3, t + 0.03);
-    g.gain.setValueAtTime(0.3, t + 0.75);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.03);
+    g.gain.setValueAtTime(0.16, t + 0.75);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
     for (const det of [1, 1.26]) {
       const o = c.createOscillator(); o.type = 'sawtooth';
@@ -316,14 +325,14 @@ const Sound = {
     const o = c.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(420, t);
     o.frequency.exponentialRampToValueAtTime(1900, t + 0.35);
-    const g = c.createGain(); this._env(g, t, 0.22, 0.02, 0.45);
+    const g = c.createGain(); this._env(g, t, 0.12, 0.02, 0.45);
     o.connect(g); g.connect(this.master);
     o.start(t); o.stop(t + 0.5);
     const n = this._noise();
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.5;
     bp.frequency.setValueAtTime(400, t);
     bp.frequency.exponentialRampToValueAtTime(3500, t + 0.5);
-    const ng = c.createGain(); this._env(ng, t, 0.35, 0.05, 0.6);
+    const ng = c.createGain(); this._env(ng, t, 0.18, 0.05, 0.6);
     n.connect(bp); bp.connect(ng); ng.connect(this.master);
     n.start(t); n.stop(t + 0.65);
   },
@@ -332,7 +341,7 @@ const Sound = {
   thunder() {
     if (!this.ready) return;
     const c = this.ctx, t = c.currentTime;
-    for (const [delay, peak, dur] of [[0, 0.7, 3.2], [0.35, 0.5, 2.2]]) {
+    for (const [delay, peak, dur] of [[0, 0.4, 3.2], [0.35, 0.28, 2.2]]) {
       const n = this._noise();
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
       const g = c.createGain(); this._env(g, t + delay, peak, 0.08, dur);

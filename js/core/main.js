@@ -25,6 +25,7 @@ const MODULES = [
   '../world/port.js',
   '../world/weather.js',
   '../sprites/particles.js',
+  '../world/lighting.js',     // postes acesos de verdade + faróis (depois da cidade e do clima)
 ];
 
 const { W, H } = CONFIG;

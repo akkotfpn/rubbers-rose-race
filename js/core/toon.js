@@ -13,7 +13,7 @@ import { World } from './world.js';
 let _gradient = null;
 export function toonGradient() {
   if (_gradient) return _gradient;
-  const data = new Uint8Array([70, 160, 255]);
+  const data = new Uint8Array([88, 170, 255]);   // sombra menos esmagada
   _gradient = new THREE.DataTexture(data, 3, 1, THREE.RedFormat);
   _gradient.minFilter = _gradient.magFilter = THREE.NearestFilter;
   _gradient.needsUpdate = true;

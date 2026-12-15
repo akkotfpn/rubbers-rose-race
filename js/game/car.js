@@ -54,6 +54,7 @@ export const HANDLING = {
   tireC: 1.45,         // forma da curva (acima de 1 = cai depois do pico)
   peakSlip: 0.14,      // deriva do pico de aderência (rad ≈ 8°)
   handbrakeGrip: 0.42, // aderência da traseira com freio de mão
+  curveCarry: 0.6,     // a rua "carrega" 60% da curva quando o carro está alinhado (0 = simulação pura)
   rearGrip: 1.25,      // traseira mais aderente: carro estável (sai de frente no limite)
   // assistências (0 = desligada)
   steerAssist: 1.12,   // volante cheio pede 12% além do pico em alta velocidade
@@ -316,7 +317,12 @@ export class Car {
     const sdot = u / Math.max(0.4, 1 - k * this.d);
     this.s += sdot * h;
     this.d += w * h;
-    this.psi = wrapPi(this.psi + (r - k * sdot) * h);
+    // ajuda de curva: gira carro + movimento junto com a rua (só alinhado,
+    // andando para a frente e sem freio de mão; some ao derrapar)
+    const align = Math.max(0, Math.cos(this.psi)) * clamp(1 - Math.abs(Math.atan2(vy, avx)) / 0.35, 0, 1);
+    const carry = this.handbrake || vx < 2 ? 0 : H.curveCarry * align * align;
+    this.carryNow = carry;
+    this.psi = wrapPi(this.psi + (r - k * sdot * (1 - carry)) * h);
     this.vx = vx; this.vy = vy; this.r = r;
     this.vd = w;
     this.need = (dvy + vx * r);
@@ -461,7 +467,9 @@ export class Car {
     const ahead = rel.dot(this.heading), side = rel.dot(right);
     const dist2 = Math.max(ahead * ahead + side * side, 1);
     const kap = 2 * side / dist2;                              // curvatura até o alvo
-    const want = Math.atan(L * kap) + (kap * v - this.r) * 0.03;
+    const kNow = info.k(this.s);
+    const kapCar = kap - kNow * (this.carryNow || 0);                // a rua já faz parte
+    const want = Math.atan(L * kapCar) + (kapCar * v - this.r) * 0.03;
     const mu = GRIP.road / GRAV;
     const kinMax = Math.atan(L * mu * GRAV / Math.max(v * v, 1));
     const lock = Math.min(H.steerLock, (kinMax + H.peakSlip) * H.steerAssist);
