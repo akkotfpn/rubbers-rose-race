@@ -14,8 +14,8 @@ export const GRAV = 9.8;
 
 // ---- Parâmetros de aderência (m/s²) — usados pelo carro E pelo perfil ----
 export const GRIP = {
-  road: 13,          // aderência lateral no asfalto molhado (≈1,3 g, arcade)
-  curb: 8.5,         // na calçada
+  road: 19,          // aderência lateral no asfalto molhado (≈1,9 g, arcade)
+  curb: 11,          // na calçada
   driftMul: 1.3,     // o drift segura mais a curva (mas gasta velocidade)
 };
 

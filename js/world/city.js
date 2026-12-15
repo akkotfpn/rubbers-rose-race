@@ -79,6 +79,8 @@ export function build(World) {
       }
     }
   }
+  // corredor da ferrovia do Porto (o trem atravessa a avenida e o rio)
+  for (let x = -620; x <= 385; x += 2) for (let z = -158; z <= -142; z += 2) reserved.push(x, z);
   reserve(L - 42, L - 18, () => 13, () => 25);                                   // torre do relógio
   reserve(12, 62, () => -12, () => -20);                                         // arquibancada
   reserve(CS[3] - 17, CS[3] + 17, () => -17, () => -29);                         // teatro

@@ -87,7 +87,9 @@ export class Race {
   update(dt) {
     this.time += dt;
     this.stateT += dt;
-    if (Input.was('mute')) Sound.toggleMute();
+    if (Input.was('mute')) { Sound.toggleMute(); this.say(Sound.muted ? 'SOM: MUDO' : 'SOM: ' + Math.round(Sound.volume * 100) + '%', 60); }
+    if (Input.was('volDown')) this.say('SOM: ' + Math.round(Sound.changeVolume(-0.1) * 100) + '%', 60);
+    if (Input.was('volUp')) this.say('SOM: ' + Math.round(Sound.changeVolume(0.1) * 100) + '%', 60);
 
     switch (this.state) {
       case 'intro':

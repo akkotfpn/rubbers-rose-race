@@ -8,13 +8,12 @@
 //           mostra a lateral)
 // A posição 3D (pos) e a direção (heading) saem da spline.
 //
-// Modelo lateral (tudo em metros e segundos):
-//   need  = v²·k − g·sen(banking)   aceleração para "fazer a curva"
-//   Até a aderência (GRIP.road) a pista "carrega" o carro e o volante
-//   comanda uma velocidade lateral (resposta arcade, rápida). Passou
-//   da aderência, o excesso empurra para fora (força centrífuga) e o
-//   volante para dentro perde efeito: é preciso aliviar ou frear.
-//   Banking a favor da curva diminui o need; ladeiras mudam a velocidade.
+// Modelo lateral (estilo GTA, tudo em metros e segundos):
+//   psi = para onde o nariz aponta, phi = para onde o carro anda.
+//   O volante gira o nariz (sensível à velocidade); os pneus puxam o
+//   movimento para o nariz até a aderência (GRIP.road). Sem volante o
+//   carro segue reto — a curva é você que faz. Passou do limite, o
+//   carro escorrega um pouco de lado e perde velocidade, sem "empurrão".
 // =============================================================
 import * as THREE from 'three';
 import { World } from '../core/world.js';
@@ -33,10 +32,13 @@ function obstacleIndexFor(path) {
 
 // ---- Números da direção (ajuste fino aqui) ----
 export const HANDLING = {
-  steerLatMax: 10,     // velocidade lateral máxima comandada pelo volante (m/s)
-  steerGain: 10,       // quão rápido a velocidade lateral segue o volante (1/s)
-  steerAccel: 32,      // aceleração lateral máxima do volante (m/s²), sem curva
-  push: 0.07,          // empurrão arcade para fora: m/s de deriva por m/s² de need
+  wheelBase: 2.6,      // entre-eixos (m): giro em baixa velocidade
+  steerLock: 0.6,      // ângulo máximo das rodas (rad)
+  steerOver: 1.15,     // volante cheio pede 15% além da aderência
+  yawResp: 12,         // rapidez do nariz para seguir o volante (1/s): alto = leve
+  selfAlign: 4,        // realinhamento do nariz sem volante (1/s)
+  tireStiff: 9,        // quão forte o pneu puxa a velocidade para o nariz
+  laneAssist: 0.8,     // alinhamento suave com a rua sem volante (1/s)
   carHalfLen: 1.9,     // metade do comprimento (colisão), m
   carHalfWid: 1.0,     // metade da largura (colisão), m
   wallInset: 1.2,      // o muro fica a SIDEWALK − 1,2 m da borda do asfalto
@@ -73,6 +75,9 @@ export class Car {
     this.d = d;
     this.vd = 0;
     this.yaw = 0;
+    this.psi = 0;             // nariz relativo à pista (rad)
+    this.phi = 0;             // direção do movimento relativa à pista (rad)
+    this.yawRate = 0;         // giro do nariz pedido pelo volante (rad/s)
     this.speed = 0;
     this.speedPct = 0;
     this.turbo = 1;
@@ -84,7 +89,7 @@ export class Car {
     this.miniBoost = 0;       // m/s extra permitidos acima do máximo durante o mini-turbo
     this.offroad = false;
     this.need = 0;            // aceleração lateral pedida pela curva (m/s²)
-    this.sliding = 0;         // excesso de centrífuga (m/s²) — derrapando para fora
+    this.sliding = 0;         // derrapagem sem drift (para fumaça e som)
     this.crashCooldown = 0;
     this.scrapeT = 0;
     this.hit = null;          // última batida: { kind, power, obstacle }
@@ -144,51 +149,58 @@ export class Car {
       if (!inp.drift || pct < 0.25) this.endDrift(true);
     }
 
-    // ---- Lateral: curva, banking, aderência ----
+    // ---- Lateral: modelo de "nariz" (estilo GTA) ----
+    // psi = para onde o NARIZ aponta (relativo à pista); phi = para onde o
+    // carro ANDA. O volante gira o nariz; os pneus puxam a velocidade para
+    // o nariz até o limite de aderência. A pista curvando é só o mundo
+    // girando por baixo (wt): se você não virar, o carro segue reto.
     const k = this.info.k(this.s);                          // curvatura suavizada
     const kd = k / Math.max(0.4, 1 - k * this.d);           // na faixa em que o carro está
-    const vs = Math.sqrt(Math.max(0, v * v - this.vd * this.vd));
-    const need = vs * vs * kd - GRAV * Math.sin(f.bank);    // + = precisa ir para a direita
+    const vv = Math.max(v, 0.5);
     let grip = this.offroad ? GRIP.curb : GRIP.road;
-    if (this.drifting) grip *= GRIP.driftMul;
-    const excess = Math.sign(need) * Math.max(0, Math.abs(need) - grip);
-    this.sliding = this.drifting ? 0 : Math.abs(excess);
-    this.need = need;
+    const vs0 = v * Math.cos(this.phi);
+    const wt = kd * vs0;                                    // giro da pista (rad/s)
+    this.need = v * v * kd - GRAV * Math.sin(f.bank);       // p/ câmera e animação
+    // banking: o lado baixo "ajuda" a curva para aquele lado
+    const bankA = GRAV * Math.sin(f.bank);
+    const gripR = grip + bankA, gripL = grip - bankA;       // aceleração disponível p/ direita / esquerda
 
     if (this.drifting) {
-      // DRIFT: a pista não "carrega" mais o carro. O volante escolhe quanto
-      // da aderência (aumentada) vira curva: a favor do drift fecha a curva,
-      // contra-esterço abre. Excesso de velocidade = sai de traseira para fora.
-      const into = steer * this.driftDir;                    // +1 a favor, −1 contra
-      const aCar = this.driftDir * grip * (0.55 + 0.45 * into);
-      this.vd += (aCar - need) * dt;
-      this.vd *= 1 - 0.6 * dt;                               // a borracha amortece o deslize
+      // DRIFT: a traseira solta. O nariz fica girado para dentro e o volante
+      // dosa quanto da aderência (aumentada) vira curva.
+      const into = steer * this.driftDir;                   // +1 a favor, −1 contra-esterço
+      const aCar = this.driftDir * grip * GRIP.driftMul * (0.55 + 0.45 * into);
+      this.phi += (aCar / vv - wt) * dt;
+      const psiT = this.phi + this.driftDir * (0.5 + 0.18 * into);
+      this.psi += (psiT - this.psi) * Math.min(1, dt * 6);
+      this.yawRate = 0;
     } else {
-      // velocidade lateral que o volante pede (+ empurrão arcade para fora)
-      const sr = H.steerLatMax * Math.min(1, v / 12);
-      const vdT = steer * sr - need * H.push;
-      // o volante gasta a aderência que sobrou da curva (só para dentro)
-      let aSteer = (vdT - this.vd) * H.steerGain;
-      const inward = Math.sign(aSteer) === Math.sign(need);
-      const left = Math.max(0, 1 - Math.abs(need) / grip);
-      const cap = inward ? H.steerAccel * Math.sqrt(left) : H.steerAccel;
-      aSteer = clamp(aSteer, -cap, cap);
-      this.vd += (aSteer - excess) * dt;
+      // volante → giro do nariz. Em baixa velocidade gira como carro de rua;
+      // em alta, o volante cheio pede ~15% além da aderência (dá para sentir
+      // o limite sem o carro "voar" para fora).
+      const wMax = Math.min(vv * H.steerLock / H.wheelBase, (grip * H.steerOver) / vv);
+      const wT = steer * wMax;
+      this.yawRate += (wT - this.yawRate) * Math.min(1, dt * H.yawResp);
+      this.psi += (this.yawRate - wt) * dt;
+      // sem volante, o nariz se realinha com o movimento (estabilidade)
+      if (Math.abs(steer) < 0.1) this.psi += (this.phi - this.psi) * Math.min(1, dt * H.selfAlign);
+      // ajuda leve para teclado: sem volante, carro e movimento alinham
+      // devagar com a rua (não faz a curva sozinho, só evita zigue-zague)
+      if (Math.abs(steer) < 0.1) { const al = Math.min(1, dt * H.laneAssist); this.psi -= this.psi * al; this.phi -= this.phi * al; }
+      // os pneus puxam a velocidade para o nariz, limitados pela aderência
+      let aLat = (this.psi - this.phi) * vv * H.tireStiff;
+      aLat = clamp(aLat, -gripL, gripR);
+      this.phi += (aLat / vv - wt) * dt;
     }
-    this.vd = clamp(this.vd, -0.7 * v - 0.5, 0.7 * v + 0.5);
+    this.phi = clamp(this.phi, -1.1, 1.1);
+    this.psi = clamp(this.psi, this.phi - 1.2, this.phi + 1.2);
+    if (v < 1) this.phi += (this.psi - this.phi) * Math.min(1, dt * 10);  // parado: anda para onde aponta
+    const slip = Math.abs(this.psi - this.phi);
+    this.sliding = this.drifting ? 0 : Math.max(0, slip - 0.06) * v * 1.5;
+    this.vd = v * Math.sin(this.phi);
     this.d += this.vd * dt;
-
-    // ---- Guinada do corpo (o que o sprite mostra) ----
-    let yawT, yawRate;
-    if (this.drifting) {
-      const into = steer * this.driftDir;                     // contra-esterço reduz o ângulo
-      yawT = this.driftDir * (0.72 + 0.2 * into);
-      yawRate = 5;
-    } else {
-      yawT = Math.atan2(this.vd, Math.max(4, vs)) + steer * 0.08 - excess * 0.012;
-      yawRate = 8;
-    }
-    this.yaw += (yawT - this.yaw) * Math.min(1, dt * yawRate);
+    this.yaw = this.psi;
+    this._vdLast = this.vd;                                    // o sprite mostra o nariz
 
     // ---- Turbo: gasta o medidor; o drift recarrega ----
     if (inp.turbo && this.turbo > 0.02 && v > max * 0.1) {
@@ -212,7 +224,7 @@ export class Car {
     else v -= this.decel * dt;
     if (brake > 0) v -= this.brakeForce * brake * dt;
     if (this.drifting) v -= (this.decel * 0.3 + Math.abs(this.yaw) * 2.5) * dt;
-    v -= this.sliding * 0.25 * dt;                       // pneu arrastando na derrapagem
+    if (!this.drifting) v -= Math.max(0, slip - 0.06) * v * 0.9 * dt;   // pneu arrastando de lado
     v -= f.grade * GRAV * 0.75 * dt;                     // subida segura, descida embala
     if (v > top) v = Math.max(top, v - this.decel * 2 * dt);
 
@@ -225,6 +237,10 @@ export class Car {
     this.scrapeT -= dt;
     this.collideObstacles();
     this.collideWall(half, dt);
+    if (this.vd !== this._vdLast) {                        // batida mexeu na lateral
+      this.phi = Math.asin(clamp(this.vd / Math.max(this.speed, 0.5), -0.9, 0.9));
+      this.psi = this.yaw;
+    }
 
     this.speed = clamp(this.speed, 0, max * 1.35 + this.miniBoost + 8);
     this.speedPct = this.speed / max;
@@ -360,7 +376,6 @@ export class Car {
     const skill = opts.skill ?? 1;          // 1 = linha e frenagem ideais
     const useTurbo = opts.turbo ?? true;
     const v = this.speed;
-    const sr = H.steerLatMax * Math.min(1, Math.max(v, 1) / 12);
 
     // ---- Direção: alvo lateral um pouco à frente ----
     const la = 4 + v * 0.35;
@@ -376,12 +391,16 @@ export class Car {
       }
       return false;
     });
+    // mira: direção que leva ao alvo lateral; o volante gira o nariz para
+    // acompanhar a pista (feed-forward) e corrigir o erro de mira
     const k = info.k(this.s);
     const kd = k / Math.max(0.4, 1 - k * this.d);
-    const f = this.path.sample(this.s, this._apFrame);
-    const need = v * v * kd - GRAV * Math.sin(f.bank);
-    const wantVd = clamp((dT - this.d) * 1.6, -sr, sr);
-    const steer = clamp((wantVd + need * H.push) / Math.max(sr, 1), -1, 1);
+    const vv = Math.max(v, 1);
+    const phiT = Math.atan2(dT - this.d, la);
+    const wWant = kd * vv * Math.cos(this.phi) + (phiT - this.psi) * 3.5;
+    const grip = this.offroad ? GRIP.curb : GRIP.road;
+    const wMax = Math.min(vv * H.steerLock / H.wheelBase, (grip * H.steerOver) / vv);
+    const steer = clamp(wWant / wMax, -1, 1);
 
     // ---- Velocidade: perfil com frenagem antecipada ----
     const vT = info.vAt(this.s + v * 0.12) * skill;

@@ -130,7 +130,7 @@ const Screens = {
     }
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(160, H - 145, W - 320, 50);
-    this.t(ctx, 'Setas/WASD dirigir · Espaço turbo · Shift drift · H buzina · Esc pausa · F tela cheia · M som',
+    this.t(ctx, 'Setas/WASD dirigir · Espaço turbo · Shift drift · H buzina · Esc pausa · F tela cheia · M som · − + volume',
       W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#bdbdbd' });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
   },

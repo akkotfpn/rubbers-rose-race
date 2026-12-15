@@ -38,6 +38,8 @@ const Input = {
           case 'KeyP': this.pending.add('pause'); break;
           case 'KeyF': this.pending.add('fullscreen'); break;
           case 'KeyM': this.pending.add('mute'); break;
+          case 'Minus': case 'NumpadSubtract': this.pending.add('volDown'); break;
+          case 'Equal': case 'NumpadAdd': this.pending.add('volUp'); break;
           case 'KeyR': this.pending.add('restart'); break;
           case 'KeyH': this.pending.add('horn'); break;
           case 'F3': e.preventDefault(); this.pending.add('fps'); break;

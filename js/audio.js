@@ -11,6 +11,8 @@ const Sound = {
   master: null,
   ready: false,
   muted: false,
+  // Volume geral 0..1 (começa em 30%; fica salvo no navegador). Teclas − e +.
+  volume: (() => { const v = parseFloat(localStorage.getItem('rhr.volume')); return isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.3; })(),
 
   // O navegador só libera áudio depois de um gesto do usuário:
   // chamamos init() na primeira tecla/clique/botão do controle.
@@ -24,7 +26,7 @@ const Sound = {
     const ctx = this.ctx = new AC();
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master.gain.value = this.muted ? 0 : this.volume;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp);
     comp.connect(ctx.destination);
@@ -46,7 +48,20 @@ const Sound = {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    this._applyVolume();
+  },
+
+  // muda o volume em passos de 10% e salva
+  changeVolume(delta) {
+    this.volume = Math.round(Math.min(1, Math.max(0, this.volume + delta)) * 10) / 10;
+    this.muted = false;
+    try { localStorage.setItem('rhr.volume', String(this.volume)); } catch (e) {}
+    this._applyVolume();
+    return this.volume;
+  },
+
+  _applyVolume() {
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
   },
 
   _noise() {

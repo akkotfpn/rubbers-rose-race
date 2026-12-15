@@ -97,6 +97,8 @@ const rig = new CameraRig(camera, World.path);
 const post = new Post(renderer);
 const playerSprite = new CarBillboard(race.player);
 World.rig = rig;
+document.getElementById('carregando')?.remove();
+let lastState = race.state;
 
 // ---- Medidor de FPS (F3) ----
 let showFps = false, fps = 60, fpsAcc = 0, fpsN = 0;
@@ -114,6 +116,7 @@ function frame(now) {
     if (Input.was('fullscreen')) toggleFullscreen();
     if (Input.was('fps')) showFps = !showFps;
     race.update(STEP);
+    if (race.state !== lastState) { if (race.state === 'countdown') rig.snap(); lastState = race.state; }
     HUD.update(race, STEP);
     if (!World.paused) {
       World.time += STEP;

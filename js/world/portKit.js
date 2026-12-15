@@ -443,3 +443,12 @@ export function beamConeGeometry() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
+
+// Quadrilátero de placa com as UVs de uma linha do atlas (0 = viaduto, 1 = estação)
+export function addSignQuad(gb, a, b, c, d, row) {
+  const n0 = gb.count;
+  gb.quad(a, b, c, d, 255);
+  const v0 = row === 0 ? 0.5 : 0, v1 = row === 0 ? 1 : 0.5;
+  const uvs = [[0, v0], [1, v0], [1, v1], [0, v0], [1, v1], [0, v1]];
+  for (let i = 0; i < 6; i++) { gb.uv[(n0 + i) * 2] = uvs[i][0]; gb.uv[(n0 + i) * 2 + 1] = uvs[i][1]; }
+}

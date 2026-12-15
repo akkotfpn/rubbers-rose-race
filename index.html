@@ -13,6 +13,18 @@
 </head>
 <body>
 <canvas id="tela" width="1920" height="1080"></canvas>
+<!-- Aviso de carregamento (some quando o jogo começa). Aberto com duplo
+     clique (file://) os módulos ES são bloqueados: explicamos o que fazer. -->
+<div id="carregando" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ddd;font:22px Georgia,serif;text-align:center;background:#000;letter-spacing:2px">
+  <div style="font-size:40px;margin-bottom:14px">RUBBER HOSE RACE</div>
+  <div id="carregando-msg">carregando o rolo de filme…</div>
+</div>
+<script>
+  if (location.protocol === 'file:') document.getElementById('carregando-msg').innerHTML =
+    'Este jogo não abre com duplo clique no index.html.<br><br>' +
+    'Jogue pelo link: <b>akkotfpn.github.io/rubbers-rose-race</b><br>' +
+    'ou, na pasta do jogo, rode <b>python -m http.server 8137</b> e abra <b>localhost:8137</b>.';
+</script>
 
 <!-- 1) Scripts clássicos da Etapa 1 (viram variáveis globais):
         configuração, utilidades, caneta tremida, arte 2D, som,
