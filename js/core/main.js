@@ -167,6 +167,6 @@ function drawDebug(ctx) {
 requestAnimationFrame(frame);
 
 // Ganchos de depuração/teste no console
-window.RHR = { World, race, THREE, renderer, scene, camera, rig, post, step(n = 1, inp = null) {
+window.RHR = { World, race, THREE, renderer, scene, camera, rig, post, playerSprite, step(n = 1, inp = null) {
   for (let i = 0; i < n; i++) { if (inp) Object.assign(Input.state, inp); race.update(STEP); if (World.paused) continue; World.time += STEP; for (const u of World.updaters) u(STEP, World); }
 } };

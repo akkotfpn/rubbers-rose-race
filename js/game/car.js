@@ -117,6 +117,7 @@ export class Car {
    * inp: { steer -1..1, throttle 0..1, brake 0..1, turbo bool, drift bool }
    */
   update(dt, inp) {
+    this.steer = inp.steer || 0;   // direção atual (o sprite vira o volante)
     this.events.length = 0;
     const H = HANDLING;
     const f = this.path.sample(this.s, this.frame);
@@ -332,7 +333,7 @@ export class Car {
     this.puffT -= dt;
     if (this.puffT <= 0) {
       this.puffT = this.boosting || this.miniT > 0 ? 0.03 : 0.09;
-      const back = this._v.copy(this.pos).addScaledVector(this.heading, -1.6);
+      const back = this._v.copy(this.pos).addScaledVector(this.heading, -2.4);
       back.y += 0.4;
       fx.puff(back.clone(), { big: this.boosting || this.miniT > 0, vel: this.heading.clone().multiplyScalar(this.speed * 0.6) });
     }
