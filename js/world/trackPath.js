@@ -29,7 +29,7 @@ export const CONTROL_POINTS = [
   { id: 'P5',  x: 300,  z: 330,  y: 10, width: 14, bank: 0, name: 'Ladeira do Mirante' },
   { id: 'P6',  x: 400,  z: 280,  y: 18, width: 14, bank: 2, name: 'Topo do Mirante' },
   { id: 'P7',  x: 430,  z: 180,  y: 14, width: 14, bank: 8, name: 'Descida Inclinada' },
-  { id: 'P8',  x: 400,  z: 90,   y: 9,  width: 14, bank: 3, name: 'Descida Inclinada' },
+  { id: 'P8',  x: 400,  z: 90,   y: 9,  width: 15, bank: 7, name: 'Descida Inclinada' },
   { id: 'P9',  x: 300,  z: 120,  y: 10, width: 13, bank: 2, name: 'Entrada do Viaduto' },
   { id: 'P10', x: 150,  z: 125,  y: 12, width: 12, bank: 0, name: 'Viaduto da Estação' },
   { id: 'P11', x: 0,    z: 125,  y: 12, width: 12, bank: 0, name: 'Viaduto da Estação' },
@@ -37,7 +37,7 @@ export const CONTROL_POINTS = [
   { id: 'P13', x: -180, z: 60,   y: 6,  width: 14, bank: -3, name: 'Descida do Porto' },
   { id: 'P14', x: -200, z: -60,  y: 2,  width: 14, bank: 0, name: 'Docas' },
   { id: 'P15', x: -140, z: -160, y: 0,  width: 14, bank: 0, name: 'Docas' },
-  { id: 'P16', x: -40,  z: -190, y: 0,  width: 15, bank: 4, name: 'Grampo do Farol' },
+  { id: 'P16', x: -40,  z: -190, y: 0,  width: 15, bank: -4, name: 'Grampo do Farol' },
   { id: 'P17', x: 0,    z: -110, y: 0,  width: 14, bank: 0, name: 'Reta Final' },
 ];
 
