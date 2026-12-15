@@ -62,8 +62,8 @@ const Input = {
     let steer = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
     let throttle = k('ArrowUp') || k('KeyW') ? 1 : 0;
     let brake = k('ArrowDown') || k('KeyS') ? 1 : 0;
-    let turbo = k('Space');
-    let drift = k('ShiftLeft') || k('ShiftRight');
+    let drift = k('Space');                               // estilo kart: Espaço pula e drifta
+    let turbo = k('ShiftLeft') || k('ShiftRight');
     let analog = false;
 
     // ---- Controle (primeiro gamepad conectado) ----

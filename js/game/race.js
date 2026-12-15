@@ -220,8 +220,10 @@ export class Race {
     if (e === 'turboStart') { Sound.whoosh(); this.say('TURBO!', 100, CONFIG.W / 2, CONFIG.H * 0.3); }
     else if (e === 'miniTurbo') {
       Sound.whoosh();
-      this.say(p.miniLevel === 2 ? 'ZUUUM!' : 'ZUM!', p.miniLevel === 2 ? 110 : 90, CONFIG.W / 2, CONFIG.H * 0.3);
-    } else if (e === 'crash') {
+      this.say(['', 'ZUM!', 'ZUUM!', 'ZUUUUM!'][p.miniLevel] || 'ZUM!', 80 + 15 * p.miniLevel, CONFIG.W / 2, CONFIG.H * 0.3);
+    }
+    else if (e === 'hop') Sound.beep(520, 0.06, 'square');
+    else if (e === 'sparkUp') Sound.beep([0, 660, 880, 1175][p.sparkLevel] || 660, 0.09, 'triangle'); else if (e === 'crash') {
       const hit = p.hit || { kind: 'obj', power: 0.5 };
       Sound.bonk(); this.later(0.06, () => Sound.boing());
       const words = hit.kind === 'wall' ? ['BOING!', 'CRASH!'] : ['BONK!', 'CRASH!'];

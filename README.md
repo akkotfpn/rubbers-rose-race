@@ -21,12 +21,13 @@ e acesse http://localhost:8137.
 | Acelerar | ↑ / W | RT ou A |
 | Frear | ↓ / S | LT ou X |
 | Dirigir | ← → / A D | Analógico esq. / direcional |
-| Turbo | Espaço | B |
-| Drift | Shift | LB / RB |
+| Turbo | Shift | B |
+| Pulo + drift (segure e vire; solte para o mini-turbo) | Espaço | LB / RB |
 | Buzina | H | Y |
 | Pausa | Esc / P | Start |
 | Tela cheia | F (ou duplo clique) | — |
 | Som liga/desliga | M | — |
+| Volume (começa em 30%) | − / + | — |
 
 Dica: o drift recarrega o turbo mais rápido.
 

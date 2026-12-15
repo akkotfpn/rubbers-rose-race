@@ -44,8 +44,12 @@ export const HANDLING = {
   carHalfWid: 1.0,     // metade da largura (colisão), m
   wallInset: 1.2,      // o muro fica a SIDEWALK − 1,2 m da borda do asfalto
   wallBounce: 0.65,    // "parede de borracha": restituição da velocidade lateral
-  miniTurbo1: 0.7,     // s de drift para o mini-turbo nível 1
-  miniTurbo2: 1.6,     // s de drift para o nível 2
+  hopTime: 0.2,        // duração do pulinho do drift (s)
+  hopHeight: 0.55,     // altura do pulinho (m)
+  driftArc: 0.75,      // força do arco do drift (fração da aderência)
+  spark1: 0.55,        // s de drift (carregando) para faísca nível 1
+  spark2: 1.25,        //   nível 2
+  spark3: 2.1,         //   nível 3
 };
 
 export class Car {
@@ -85,7 +89,10 @@ export class Car {
     this.boosting = false;
     this.drifting = false;
     this.driftDir = 0;
-    this.driftT = 0;          // há quanto tempo está no drift (s)
+    this.driftT = 0;          // carga do drift (s)
+    this.driftHeld = false;   // botão do drift já estava apertado
+    this.hopT = 0;            // tempo restante do pulinho
+    this.sparkLevel = 0;      // nível das faíscas (0..3)
     this.miniT = 0;           // tempo restante do mini-turbo
     this.miniBoost = 0;       // m/s extra permitidos acima do máximo durante o mini-turbo
     this.offroad = false;
@@ -137,17 +144,37 @@ export class Car {
 
     this.offroad = Math.abs(this.d) > half;
 
-    // ---- Drift: começa com botão + volante; mini-turbo ao soltar ----
-    if (inp.drift && Math.abs(steer) > 0.35 && pct > 0.35 && !this.drifting && !this.offroad) {
-      this.drifting = true;
-      this.driftDir = Math.sign(steer);
-      this.driftT = 0;
-      this.squashV += 2.5;
-      this.events.push('driftStart');
+    // ---- Drift estilo kart ----
+    // Apertou o botão: o carro dá um PULINHO. Se estiver virando (no ar ou
+    // ao aterrissar), entra em drift para aquele lado e fica nele enquanto
+    // o botão estiver seguro. Volante para dentro fecha, para fora abre;
+    // nunca roda. Faíscas sobem de nível; ao soltar, mini-turbo.
+    const driftEdge = inp.drift && !this.driftHeld;
+    this.driftHeld = !!inp.drift;
+    if (driftEdge && this.hopT <= 0 && !this.drifting && !this.offroad) {
+      this.hopT = H.hopTime;
+      this.squashV += 3;
+      this.events.push('hop');
+    }
+    if (this.hopT > 0) {
+      this.hopT -= dt;
+      // decide o lado no ar; aterrissou ainda segurando e virando = drift
+      if (this.hopT <= 0 && inp.drift && Math.abs(steer) > 0.3 && pct > 0.3 && !this.offroad) {
+        this.drifting = true;
+        this.driftDir = Math.sign(steer);
+        this.driftT = 0;
+        this.sparkLevel = 0;
+        this.squashV += 2.5;
+        this.events.push('driftStart');
+      }
     }
     if (this.drifting) {
-      this.driftT += dt;
-      if (!inp.drift || pct < 0.25) this.endDrift(true);
+      // carrega mais rápido fechando a curva (como no kart)
+      const into = clamp(steer * this.driftDir, -1, 1);
+      this.driftT += dt * (0.7 + 0.5 * Math.max(0, into));
+      const lvl = this.driftT >= H.spark3 ? 3 : this.driftT >= H.spark2 ? 2 : this.driftT >= H.spark1 ? 1 : 0;
+      if (lvl > this.sparkLevel) { this.sparkLevel = lvl; this.events.push('sparkUp'); }
+      if (!inp.drift || pct < 0.22) this.endDrift(true);
     }
 
     // ---- Lateral: modelo de "nariz" (estilo GTA) ----
@@ -172,9 +199,10 @@ export class Car {
       // DRIFT: a traseira solta. O nariz fica girado para dentro e o volante
       // dosa quanto da aderência (aumentada) vira curva.
       const into = steer * this.driftDir;                   // +1 a favor, −1 contra-esterço
-      const aCar = this.driftDir * grip * GRIP.driftMul * (0.55 + 0.45 * into);
-      this.phi += (aCar / vv - wt) * dt;
-      const psiT = this.phi + this.driftDir * (0.5 + 0.18 * into);
+      // arco do drift: neutro ≈ curva comum; fechado ≈ grampo; aberto ≈ quase reto
+      const aCar = this.driftDir * GRIP.road * H.driftArc * (0.6 + 0.4 * into);
+      this.phi += (aCar / vv - wtFree) * dt;
+      const psiT = this.phi + this.driftDir * (0.45 + 0.15 * into);
       this.psi += (psiT - this.psi) * Math.min(1, dt * 6);
       this.yawRate = 0;
     } else {
@@ -226,7 +254,7 @@ export class Car {
     else if (throttle > 0) v += this.accel * throttle * (1 - 0.35 * pct * pct) * (this.drifting ? 0.5 : 1) * dt;
     else v -= this.decel * dt;
     if (brake > 0) v -= this.brakeForce * brake * dt;
-    if (this.drifting) v -= (this.decel * 0.3 + Math.abs(this.yaw) * 2.5) * dt;
+    if (this.drifting) v -= this.decel * 0.12 * dt;      // drift de kart quase não perde velocidade
     if (!this.drifting) v -= Math.max(0, slip - 0.06) * v * 0.9 * dt;   // pneu arrastando de lado
     v -= f.grade * GRAV * 0.75 * dt;                     // subida segura, descida embala
     if (v > top) v = Math.max(top, v - this.decel * 2 * dt);
@@ -264,12 +292,13 @@ export class Car {
   endDrift(release) {
     if (!this.drifting) return;
     this.drifting = false;
-    if (release && !this.offroad && this.driftT >= HANDLING.miniTurbo1) {
-      const lvl = this.driftT >= HANDLING.miniTurbo2 ? 2 : 1;
-      const kick = lvl === 2 ? 7 : 4;              // m/s
+    const lvl = this.sparkLevel || 0;
+    this.sparkLevel = 0;
+    if (release && !this.offroad && lvl > 0) {
+      const kick = [0, 4, 6.5, 9][lvl];              // m/s
       this.speed += kick;
       this.miniBoost = kick;
-      this.miniT = 0.9;
+      this.miniT = [0, 0.6, 0.9, 1.3][lvl];
       this.squashV -= 3 + lvl;                       // estica como borracha
       this.miniLevel = lvl;
       this.events.push('miniTurbo');
@@ -338,7 +367,9 @@ export class Car {
     const tiltT = steer * 0.05 + (this.drifting ? this.driftDir * 0.1 : 0)
                 - clamp(this.need * 0.004, -0.06, 0.06);
     this.tilt += (tiltT - this.tilt) * Math.min(1, dt * 8);
-    this.bounce = Math.abs(Math.sin(World.time * 22)) * 0.05 * this.speedPct
+    const hopK = this.hopT > 0 ? Math.sin(Math.PI * (1 - this.hopT / HANDLING.hopTime)) : 0;
+    this.bounce = hopK * HANDLING.hopHeight
+                + Math.abs(Math.sin(World.time * 22)) * 0.05 * this.speedPct
                 + (this.offroad ? Math.random() * 0.12 * this.speedPct : 0);
     // trilhos de bonde (zona 'rails' registrada pela pista): o carro trepida
     this.onRails = World.inZone(this.lapS, 'rails');
@@ -355,6 +386,12 @@ export class Car {
       const back = this._v.copy(this.pos).addScaledVector(this.heading, -2.4);
       back.y += 0.4;
       fx.puff(back.clone(), { big: this.boosting || this.miniT > 0, vel: this.heading.clone().multiplyScalar(this.speed * 0.6) });
+    }
+    // faíscas do drift saindo das rodas de trás (mais e maiores a cada nível)
+    if (this.drifting && this.sparkLevel > 0 && fx.sparks) {
+      const side = this.frame.right;
+      const p = this.pos.clone().addScaledVector(this.heading, -1.5).addScaledVector(side, -this.driftDir * 0.9);
+      fx.sparks(p, { level: this.sparkLevel, vel: this.heading.clone().multiplyScalar(this.speed * 0.4) });
     }
     if ((this.drifting || this.sliding > 2) && Math.random() < 0.7) {
       const side = this.frame.right;

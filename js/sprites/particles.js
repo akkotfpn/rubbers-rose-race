@@ -198,6 +198,21 @@ export function build(World) {
     }
   };
 
+  // Faíscas do drift (kart). level 1 = poucas e cinzas, 2 = brancas,
+  // 3 = muitas, grandes, com estrelinhas (o "roxo" do preto e branco).
+  World.fx.sparks = (pos, o = {}) => {
+    if (!pos) return;
+    const lv = o.level || 1, v = o.vel;
+    const count = lv === 3 ? 3 : lv === 2 ? 2 : 1;
+    for (let k = 0; k < count; k++) {
+      const star = lv === 3 && Math.random() < 0.35;
+      const i = spawn(pos.x + rnd(0.2), pos.y + 0.15, pos.z + rnd(0.2),
+        (v ? v.x * 0.3 : 0) + rnd(3), 1.5 + Math.random() * 2.5, (v ? v.z * 0.3 : 0) + rnd(3),
+        K_BURST, star ? C_STAR : C_SPARK, (0.22 + 0.1 * lv) * (0.8 + Math.random() * 0.4), 0.22 + 0.06 * lv);
+      if (i >= 0) { grav[i] = 10; drag[i] = 2; rotV[i] = rnd(10); shade[i] = lv === 1 ? 0.6 : 1; }
+    }
+  };
+
   // carro mais próximo (para a gag de estrelas seguir a cabeça do piloto)
   function nearestCar(pos) {
     const cars = World.cars && World.cars.length ? World.cars : (World.race && World.race.player ? [World.race.player] : []);

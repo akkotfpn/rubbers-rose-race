@@ -130,7 +130,7 @@ const Screens = {
     }
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(160, H - 145, W - 320, 50);
-    this.t(ctx, 'Setas/WASD dirigir · Espaço turbo · Shift drift · H buzina · Esc pausa · F tela cheia · M som · − + volume',
+    this.t(ctx, 'Setas/WASD dirigir · Espaço pula e drifta · Shift turbo · H buzina · Esc pausa · F tela cheia · M som · − + volume',
       W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#bdbdbd' });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
   },
@@ -145,7 +145,7 @@ const Screens = {
     p.rect(W / 2 - 462, H / 2 - 212, 924, 424).paint(null, 2.5, '#bdbdbd');
     this.t(ctx, 'INTERVALO', W / 2, H / 2 - 110, 110, boil, { spacing: 8, stroke: '#000', lw: 10 });
     this.divider(ctx, W / 2, H / 2 - 20, 520, boil);
-    // Espaço é turbo: na pausa ele NÃO continua (evita despausar sem querer)
+    // Espaço é o drift: na pausa ele NÃO continua (evita despausar sem querer)
     this.t(ctx, Input.usingPad ? 'Start / Ⓐ — continuar' : 'ENTER / Esc — continuar', W / 2, H / 2 + 50, 40, boil, { weight: 'normal' });
     this.t(ctx, 'R — reiniciar corrida', W / 2, H / 2 + 110, 40, boil, { weight: 'normal' });
   },
