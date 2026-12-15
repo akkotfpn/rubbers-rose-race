@@ -67,6 +67,22 @@ export function build(World) {
   const exclusions = [];   // círculos proibidos {x, z, r}
   // Teatro (agente Marcos): lado de fora da Curva do Teatro, perto de P3
   { const p = path.toWorld(CS[3], -30); exclusions.push({ x: p.x, z: p.z, r: 55 }); }
+  // Áreas reservadas pelos Marcos (coordenadas de pista s, d): viram uma
+  // grade de pontos; nenhum prédio pode conter um desses pontos (folga 1,5 m).
+  const reserved = [];
+  function reserve(s0, s1, dFn0, dFn1) {
+    for (let s = s0; s <= s1; s += 2) {
+      path.sample(path.wrap(s), f);
+      const a = dFn0(f.width), b = dFn1(f.width);
+      for (let d = Math.min(a, b); d <= Math.max(a, b) + 0.01; d += 2) {
+        const p = path.toWorld(path.wrap(s), d); reserved.push(p.x, p.z);
+      }
+    }
+  }
+  reserve(L - 42, L - 18, () => 13, () => 25);                                   // torre do relógio
+  reserve(12, 62, () => -12, () => -20);                                         // arquibancada
+  reserve(CS[3] - 17, CS[3] + 17, () => -17, () => -29);                         // teatro
+  reserve(CS[6], CS[8] < CS[6] ? CS[8] + L : CS[8], w => -(w / 2 + SIDEWALK), w => -(w / 2 + SIDEWALK + 6.5)); // terraço/muro do Mirante
 
   function fits(b) {
     const reach = b.hw + b.hd + SIDEWALK + MARGIN + 10;
@@ -78,6 +94,10 @@ export function build(World) {
       if (dist < WD[i] / 2 + SIDEWALK + MARGIN) return false;
     }
     for (const e of exclusions) if (Math.hypot(b.cx - e.x, b.cz - e.z) < e.r + Math.max(b.hw, b.hd)) return false;
+    for (let i = 0; i < reserved.length; i += 2) {
+      const px = reserved[i] - b.cx, pz = reserved[i + 1] - b.cz;
+      if (Math.abs(px * b.fx + pz * b.fz) < b.hw + 1.5 && Math.abs(px * b.ox + pz * b.oz) < b.hd + 1.5) return false;
+    }
     for (const a of placed) if (obbOverlap(a, b)) return false;
     return true;
   }
@@ -290,6 +310,7 @@ export function build(World) {
   const up = new THREE.Vector3(0, 1, 0), xa = new THREE.Vector3(), za = new THREE.Vector3(), m4 = new THREE.Matrix4();
   for (let s = 6, k = 0; s < L - 12; s += LAMP_STEP, k++) {
     const side = k % 2 ? 1 : -1;
+    if (side < 0 && s >= 8 && s <= 66) continue;   // calçada em frente à arquibancada fica livre
     path.sample(s, f);
     const onBridge = s >= vS && s <= vE;
     const d = side * (f.width / 2 + (onBridge ? 0.5 : 1.2));
