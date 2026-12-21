@@ -2,8 +2,9 @@
 
 Corrida com mapa 3D e carros em 2D, no estilo dos desenhos animados
 "rubber hose" dos anos 1930: preto e branco, granulado de filme, traço
-tremido e uma cidade noir à noite, na chuva. Toda a arte, o som e a música
-são gerados em código.
+tremido e uma cidade noir à noite, na chuva. A cidade, o som e a música são
+gerados em código; os pilotos e o pôster do título são ilustrações do autor
+(`assets/`).
 
 **Jogar agora:** https://akkotfpn.github.io/rubbers-rose-race/
 (se uma versão nova não aparecer, aperte Ctrl+F5)
@@ -44,6 +45,11 @@ python -m http.server 8137
 ```
 
 Depois acesse http://localhost:8137.
+
+## Publicar
+
+Rode `python tools/versao.py` antes do commit: ele marca cada script com a
+versão do conteúdo, para o navegador não misturar arquivos velhos e novos.
 
 ## Código
 

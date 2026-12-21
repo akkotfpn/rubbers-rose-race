@@ -142,7 +142,7 @@ const HUD = {
     const full = g.turbo >= 0.999;
     const blink = full && Math.floor(g.time * 6) % 2 === 0;
     p.rrect(tx + 5, ty - th / 2 + 5, fillW - 10, th - 10, (th - 10) / 2).paint(blink ? '#ffffff' : '#bdbdbd', 0);
-    if (g.drifting) this.text(ctx, 'DRIFT!', tx + tw / 2, ty - 40, 30, 'center', '#ffffff', 6);
+    if (g.drifting) this.text(ctx, 'DRIFT!', tx, ty - 80, 34, 'left', '#ffffff', 6);
 
     // ---- Letreiros de cartoon que pulam na tela ----
     for (const m of g.msgs) {

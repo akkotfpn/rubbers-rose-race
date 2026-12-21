@@ -93,9 +93,9 @@ const Menu = {
   draw(ctx, boil, race) {
     const list = this.items(race);
     const big = this.screen === 'opcoes';
-    const cx = this.screen === 'title' ? 1260 : CONFIG.W / 2;
-    const w = big ? 960 : 700, lh = this.screen === 'pause' ? 68 : big ? 58 : 54;
-    let y = this.screen === 'title' ? 545 : CONFIG.H / 2 - (big ? 170 : 40);
+    const cx = this.screen === 'title' ? 1585 : CONFIG.W / 2;
+    const w = big ? 960 : this.screen === 'title' ? 530 : 700, lh = this.screen === 'pause' ? 68 : big ? 58 : 54;
+    let y = this.screen === 'title' ? 645 : CONFIG.H / 2 - (big ? 170 : 40);
     if (big) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
       Screens.card(ctx, CONFIG.W / 2 - 560, 190, 1120, 720, boil, 0.95);
@@ -108,7 +108,7 @@ const Menu = {
       if (on) { ctx.fillStyle = 'rgba(236,236,236,0.93)'; ctx.fillRect(x, y - lh / 2 + 4, w, lh - 8); }
       const fill = on ? '#111' : '#e2e2e2';
       const val = it.vol ? (Sound.muted ? 'Mudo' : Math.round(Sound.volume * 100) + '%') : it.k ? Settings.label(it.k) : null;
-      if (val == null) Screens.t(ctx, it.t, cx, y + 2, i === 0 && !big ? 44 : 36, boil, { fill });
+      if (val == null) Screens.t(ctx, it.t, cx, y + 2, i === 0 && !big ? 42 : 34, boil, { fill });
       else {
         Screens.t(ctx, it.t, x + 24, y + 2, 34, boil, { fill, align: 'left', weight: 'normal' });
         Screens.t(ctx, `◀  ${val}  ▶`, x + w - 24, y + 2, 32, boil, { fill, align: 'right' });

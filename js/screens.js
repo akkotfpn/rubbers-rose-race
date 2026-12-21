@@ -25,6 +25,9 @@ const Screens = {
     this.veil.addColorStop(1, 'rgba(0,0,0,0.88)');
   },
 
+  // Pôster do título (assets/titulo.webp)
+  async load() { this.poster = new Image(); this.poster.src = 'assets/titulo.webp'; await this.poster.decode(); },
+
   // Escurece a cena 3D por trás (em vez de fundo opaco)
   dim(ctx) {
     ctx.fillStyle = this.veil;
@@ -104,31 +107,30 @@ const Screens = {
   // ---- Título ----
   title(ctx, t, boil) {
     const { W, H } = CONFIG;
-    // a cidade 3D (com o carro passeando sozinho) aparece ao fundo
-    this.dim(ctx);
-    this.frame(ctx, boil);
-    this.card(ctx, 860, 150, 800, 720, boil);
-    // retrato do gato balançando no ritmo (bounce de desenho animado)
-    const bob = Math.abs(Math.sin(t * 4)) * -18;
-    const squash = 1 + Math.sin(t * 8) * 0.03;
-    ctx.save();
-    ctx.translate(470, 900 + bob);
-    ctx.scale(2 - squash, squash);
-    ctx.drawImage(Art.img.catPortrait[boil], -260, -620);
-    ctx.restore();
+    // pôster com zoom lento (projetor "respirando")
+    const im = this.poster;
+    const k = Math.max(W / im.width, H / im.height) * (1.03 + 0.02 * Math.sin(t * 0.25));
+    ctx.drawImage(im, (W - im.width * k) / 2 + Math.sin(t * 0.18) * 10, (H - im.height * k) / 2, im.width * k, im.height * k);
+    ctx.fillStyle = this.veil; ctx.globalAlpha = 0.55; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    // chuva em movimento por cima
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 130; i++) {
+      const sp = 1500 + (i * 137) % 900, y = (i * 311 + t * sp) % (H + 120) - 60, x = (i * 173.7) % (W + 200) - y * 0.12;
+      ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 46 + i % 30);
+    }
+    ctx.stroke();
+    // relâmpago raro
+    const z = t % 11; if (t > 5 && z < 0.22 && z % 0.11 < 0.06) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, W, H); }
 
-    const cx = 1260;
-    this.t(ctx, `${CONFIG.ESTUDIO} apresenta`, cx, 220, 34, boil, { italic: true, weight: 'normal', fill: '#cfcfcf' });
-    this.divider(ctx, cx, 270, 760, boil);
-    this.t(ctx, 'RUBBER HOSE', cx, 335, 84, boil, { spacing: 4, stroke: '#000', lw: 12 });
-    this.t(ctx, 'RACE', cx, 430, 112, boil, { spacing: 20, stroke: '#000', lw: 12 });
-    this.divider(ctx, cx, 498, 760, boil);
-    // (os itens do menu são desenhados por menu.js, por cima)
+    this.t(ctx, `${CONFIG.ESTUDIO} apresenta`, 960, 62, 32, boil, { italic: true, weight: 'normal', fill: '#e0e0e0', stroke: '#000', lw: 6 });
+    this.t(ctx, 'RUBBER HOSE', 960, 150, 116, boil, { spacing: 6, stroke: '#000', lw: 20 });
+    this.t(ctx, 'RACE', 960, 262, 116, boil, { spacing: 24, stroke: '#000', lw: 20 });
+    this.card(ctx, 1290, 590, 590, 390, boil, 0.88);      // itens: menu.js
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(160, H - 145, W - 320, 50);
+    ctx.fillRect(0, H - 62, W, 50);
     this.t(ctx, Input.usingPad ? 'RT acelera · LT freia · LB/RB freio de mão · Ⓑ turbo · Ⓨ buzina · Select volta à pista · Start pausa'
       : 'Setas/WASD dirigir · Espaço freio de mão · Shift turbo · R volta à pista · H buzina · Esc pausa · F tela cheia · − + volume',
-      W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#bdbdbd' });
+      W / 2, H - 36, 26, boil, { weight: 'normal', fill: '#d0d0d0' });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
   },
 
@@ -154,7 +156,8 @@ const Screens = {
       if (r.player) { ctx.fillStyle = 'rgba(236,236,236,0.92)'; ctx.fillRect(x, y - 32, w, 64); }
       const fill = r.player ? '#111' : '#e0e0e0';
       this.t(ctx, `${i + 1}º`, x + 40, y + 2, 46, boil, { align: 'left', fill });
-      this.t(ctx, r.nome, x + 170, y + 2, 40, boil, { align: 'left', fill });
+      CarArt.portrait(ctx, r.id, x + 168, y, 31);
+      this.t(ctx, r.nome, x + 225, y + 2, 40, boil, { align: 'left', fill });
       this.t(ctx, Util.formatTime(r.time), x + w - 330, y + 2, 36, boil, { align: 'right', fill });
       this.t(ctx, Util.formatTime(r.best), x + w - 30, y + 2, 32, boil, { align: 'right', fill, weight: 'normal' });
     });

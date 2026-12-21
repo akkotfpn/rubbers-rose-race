@@ -154,6 +154,7 @@ export class Car {
     const throttle = clamp(inp.throttle || 0, 0, 1);
     const brake = clamp(inp.brake || 0, 0, 1);
     this.handbrake = !!inp.drift;
+    this.braking = brake > 0.1;      // lanternas do sprite
     this.hold = !!inp.hold;          // largada/chegada: parado, sem ré
 
     // ---- Turbo: gasta o medidor; derrapar recarrega ----

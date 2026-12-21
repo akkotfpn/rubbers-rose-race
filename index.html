@@ -29,25 +29,54 @@
 <!-- 1) Scripts clássicos da Etapa 1 (viram variáveis globais):
         configuração, utilidades, caneta tremida, arte 2D, som,
         controles, HUD e cartelas. A ordem importa. -->
-<script src="js/config.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/util.js"></script>
-<script src="js/pen.js"></script>
-<script src="js/art.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/input.js"></script>
-<script src="js/music.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/screens.js"></script>
-<script src="js/menu.js"></script>
+<script src="js/config.js?v=29efa7dc"></script>
+<script src="js/settings.js?v=b8c19cf5"></script>
+<script src="js/util.js?v=1d09324d"></script>
+<script src="js/pen.js?v=e9e6c03f"></script>
+<script src="js/art.js?v=639663e2"></script>
+<script src="js/audio.js?v=d684b362"></script>
+<script src="js/input.js?v=70418e3d"></script>
+<script src="js/music.js?v=0b92c980"></script>
+<script src="js/fx.js?v=33fee423"></script>
+<script src="js/hud.js?v=d995ea1b"></script>
+<script src="js/screens.js?v=ef7fa69a"></script>
+<script src="js/menu.js?v=77963048"></script>
 
 <!-- 2) Three.js local (sem CDN), resolvido pelo nome "three" -->
 <script type="importmap">
-{ "imports": { "three": "./js/lib/three.module.min.js" } }
+{
+ "imports": {
+  "three": "./js/lib/three.module.min.js",
+  "./js/core/camera.js": "./js/core/camera.js?v=1d26e53c",
+  "./js/core/post.js": "./js/core/post.js?v=ad16f5e2",
+  "./js/core/toon.js": "./js/core/toon.js?v=94995b0c",
+  "./js/core/world.js": "./js/core/world.js?v=c8b67c43",
+  "./js/game/ai.js": "./js/game/ai.js?v=4d4184cc",
+  "./js/game/car.js": "./js/game/car.js?v=6f74a877",
+  "./js/game/ghost.js": "./js/game/ghost.js?v=af148244",
+  "./js/game/race.js": "./js/game/race.js?v=a8275de0",
+  "./js/game/trackInfo.js": "./js/game/trackInfo.js?v=bc2afe57",
+  "./js/sprites/billboard.js": "./js/sprites/billboard.js?v=402f495b",
+  "./js/sprites/carArt.js": "./js/sprites/carArt.js?v=c6820929",
+  "./js/sprites/particles.js": "./js/sprites/particles.js?v=9e4e6c0a",
+  "./js/world/city.js": "./js/world/city.js?v=069bf434",
+  "./js/world/cityArt.js": "./js/world/cityArt.js?v=c82ae2e0",
+  "./js/world/cityGeo.js": "./js/world/cityGeo.js?v=f64b2c96",
+  "./js/world/landmarks.js": "./js/world/landmarks.js?v=1e1325b7",
+  "./js/world/lighting.js": "./js/world/lighting.js?v=88b38e49",
+  "./js/world/port.js": "./js/world/port.js?v=1dd49dee",
+  "./js/world/portDocks.js": "./js/world/portDocks.js?v=b8253f1b",
+  "./js/world/portKit.js": "./js/world/portKit.js?v=26b038a1",
+  "./js/world/portTrain.js": "./js/world/portTrain.js?v=c30ab725",
+  "./js/world/trackMesh.js": "./js/world/trackMesh.js?v=26345b15",
+  "./js/world/trackPath.js": "./js/world/trackPath.js?v=f8073ff8",
+  "./js/world/weather.js": "./js/world/weather.js?v=375bad3a",
+  "./js/world/weatherArt.js": "./js/world/weatherArt.js?v=abf5834f"
+ }
+}
 </script>
 
 <!-- 3) Jogo 3D em módulos ES -->
-<script type="module" src="js/core/main.js"></script>
+<script type="module" src="js/core/main.js?v=782e1676"></script>
 </body>
 </html>

@@ -15,6 +15,7 @@ import { Race } from '../game/race.js';
 import { CameraRig } from './camera.js';
 import { Post } from './post.js';
 import { CarBillboard } from '../sprites/billboard.js';
+import { CarArt } from '../sprites/carArt.js';
 
 // Módulos de cenário/efeitos. Cada um exporta build(World).
 // Um módulo com erro não derruba o jogo: o erro aparece com F3.
@@ -77,7 +78,7 @@ overlayTex.generateMipmaps = false;
 Object.assign(World, { scene, camera, renderer });
 
 // ---- Inicialização ----
-Art.init();                 // arte 2D da Etapa 1 (retrato, velocímetro, carro traseiro)
+Art.init();                 // mostrador do velocímetro
 Screens.init(octx);
 Input.init();
 World.path = new TrackPath();
@@ -96,6 +97,7 @@ for (const m of MODULES) {
 
 const rig = new CameraRig(camera, World.path);
 const post = new Post(renderer);
+await Promise.all([CarArt.load(), Screens.load()]);
 const sprites = [...race.allCars, race.ghost.car].map(c => new CarBillboard(c));
 const playerSprite = sprites[0];
 Menu.init(canvas);

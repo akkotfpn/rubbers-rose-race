@@ -79,3 +79,11 @@ Falta para o online:
 3. Enviar entradas + estado (s, d, psi, vx, vy, r) ~20 vezes por segundo, com interpolação dos remotos.
 4. Decidir quem manda nas batidas (servidor ou dono do carro). `hitStop` precisa ser só visual.
 5. Mais 3 pilotos para completar 8 (hoje há 5).
+
+## Pilotos em imagem
+
+- `assets/pilotos/<id>.webp`: atlas 3×2, células de 576×528 px, chão em (288, 504), 125 px = 1 m.
+  Ordem: atrás, 3/4 atrás, lado, 3/4 frente, frente (nariz para a direita).
+- Folhas novas precisam das mesmas 5 vistas; a posição das rodas fica em `VIEWS` (`js/sprites/carArt.js`).
+- Rodas, esterço, inclinação do piloto e lanternas são feitos no shader de `js/sprites/billboard.js`.
+- Próxima pista planejada: parque de diversões à noite (roda-gigante, carrossel, montanha-russa, farol).
