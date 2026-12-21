@@ -56,7 +56,7 @@ const Menu = {
     canvas.addEventListener('mousemove', e => { const r = hit(e); if (r) this.index = r.i; canvas.style.cursor = this.rects.length ? 'pointer' : 'none'; });
     canvas.addEventListener('mousedown', e => {
       const r = hit(e);
-      if (r) { const [x] = pt(e); this.click = { i: r.i, dir: x < r.x + r.w * 0.68 ? -1 : 1 }; }
+      if (r) { const [x] = pt(e); this.click = { i: r.i, dir: x < (r.mid || 0) ? -1 : 1 }; }
     });
   },
 
@@ -112,6 +112,9 @@ const Menu = {
       else {
         Screens.t(ctx, it.t, x + 24, y + 2, 34, boil, { fill, align: 'left', weight: 'normal' });
         Screens.t(ctx, `◀  ${val}  ▶`, x + w - 24, y + 2, 32, boil, { fill, align: 'right' });
+        // meio do valor: clique à esquerda diminui, à direita aumenta
+        ctx.save(); ctx.font = 'bold 32px Georgia, serif';
+        this.rects[i].mid = x + w - 24 - ctx.measureText(`◀  ${val}  ▶`).width / 2; ctx.restore();
       }
       y += lh;
     });
