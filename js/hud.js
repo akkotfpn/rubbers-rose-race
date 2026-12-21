@@ -106,8 +106,10 @@ const HUD = {
 
     // ---- Volta e tempos (canto superior esquerdo) ----
     this.panel(ctx, 40, 36, 430, 170, boil);
-    const lap = Math.min(g.lap, CONFIG.VOLTAS);
-    this.text(ctx, `VOLTA ${lap}/${CONFIG.VOLTAS}`, 72, 86, 46);
+    const lap = Math.min(g.lap, g.totalLaps);
+    this.text(ctx, `VOLTA ${lap}/${g.totalLaps}`, 72, 86, 46);
+    this.drawPlace(ctx, g, boil);
+    this.speedLines(ctx, g);
     this.text(ctx, `TEMPO   ${Util.formatTime(g.raceTime)}`, 74, 138, 30, 'left', '#dcdcdc', 6);
     this.text(ctx, `MELHOR  ${Util.formatTime(g.bestLap)}`, 74, 176, 30, 'left', '#bdbdbd', 6);
 
@@ -154,6 +156,45 @@ const HUD = {
       this.text(ctx, m.text, 0, 0, m.size, 'center', '#f6f6f6', 14);
       ctx.restore();
     }
+  },
+
+  // Posição grande + distância (em segundos) para o vizinho de corrida;
+  // no Contra o relógio mostra a diferença para o fantasma.
+  drawPlace(ctx, g, boil) {
+    const p = g.player;
+    if (g.mode === 'relogio') {
+      const b = g.ghost && g.ghost.best;
+      if (b) this.text(ctx, `RECORDE  ${Util.formatTime(b.t)}`, 60, 250, 30, 'left', '#dcdcdc', 8);
+      return;
+    }
+    if (g.cars.length < 2) return;
+    this.panel(ctx, 40, 222, 230, 130, boil);
+    this.text(ctx, `${p.place}º`, 66, 290, 92, 'left', '#ffffff', 8);
+    this.text(ctx, `/${g.cars.length}`, 190, 312, 38, 'left', '#bdbdbd', 6);
+    const near = g.cars.find(c => c.place === (p.place > 1 ? p.place - 1 : 2));
+    if (near && !near.finished && !p.finished) {
+      const dt = Math.abs(near.s - p.s) / Math.max(15, p.speed);
+      this.text(ctx, `${p.place > 1 ? '▲' : '▼'} ${dt.toFixed(1)}s`, 288, 290, 32, 'left', '#dcdcdc', 8);
+    }
+  },
+
+  // Riscos de velocidade nas bordas (aparecem acima de ~150 km/h; fortes no turbo)
+  speedLines(ctx, g) {
+    if (g.paused) return;
+    const k = Util.clamp((g.speedPct - 0.82) / 0.4, 0, 1) * 0.5 + (g.boosting ? 0.5 : 0) + (g.player.draft > 0.4 ? 0.25 : 0);
+    if (k <= 0.02) return;
+    const cx = CONFIG.W / 2, cy = CONFIG.H * 0.45;
+    ctx.save();
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+    for (let i = 0, n = Math.round(10 + 22 * k); i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r0 = 780 + Math.random() * 260, len = 90 + Math.random() * 260 * k;
+      ctx.globalAlpha = (0.12 + Math.random() * 0.3) * k; ctx.lineWidth = 2 + Math.random() * 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.62);
+      ctx.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len) * 0.62);
+      ctx.stroke();
+    }
+    ctx.restore();
   },
 
   // ---------------------------------------------------------

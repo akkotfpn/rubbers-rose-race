@@ -25,8 +25,16 @@ const Sound = {
     if (!AC) return;
     const ctx = this.ctx = new AC();
 
+    // master = canal dos EFEITOS; musicBus = canal da música; os dois
+    // passam pelo volume geral (out).
+    this.out = ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : this.volume;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.master.gain.value = Settings.get('efeitos');
+    this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0;
+    const radio = ctx.createBiquadFilter(); radio.type = 'highpass'; radio.frequency.value = 70;
+    this.master.connect(this.out); this.musicBus.connect(radio); radio.connect(this.out);
+    Settings.onChange((k, v) => { if (k === 'efeitos') this.master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); });
     // Cadeia de saída: filtro "rádio de época" (corta o chiado agudo que
     // estoura) → compressor suave → limitador → alto-falante.
     const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 6500; warm.Q.value = 0.5;
@@ -37,8 +45,8 @@ const Sound = {
     lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20;
     lim.attack.value = 0.002; lim.release.value = 0.1;
     const outG = ctx.createGain(); outG.gain.value = 0.85;
-    this.master.connect(warm); warm.connect(comp); comp.connect(lim); lim.connect(outG); outG.connect(ctx.destination);
-    this.comp = comp;
+    this.out.connect(warm); warm.connect(comp); comp.connect(lim); lim.connect(outG); outG.connect(ctx.destination);
+    this.comp = this.out;      // retorno do eco também obedece ao volume
 
     // Buffer de ruído branco reutilizado por vários efeitos
     const len = ctx.sampleRate * 2;
@@ -69,7 +77,7 @@ const Sound = {
   },
 
   _applyVolume() {
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+    if (this.out) this.out.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
   },
 
   _noise() {

@@ -1,65 +1,57 @@
 # Rubber Hose Race — Akko's Corporation
 
-Jogo de corrida pseudo-3D (estilo OutRun) com visual de desenho animado
-"rubber hose" dos anos 1930: preto e branco, granulado de filme, line boil,
-cidade noir à noite com chuva.
+Corrida com mapa 3D e carros em 2D, no estilo dos desenhos animados
+"rubber hose" dos anos 1930: preto e branco, granulado de filme, traço
+tremido e uma cidade noir à noite, na chuva. Toda a arte, o som e a música
+são gerados em código.
 
-## Como rodar
+**Jogar agora:** https://akkotfpn.github.io/rubbers-rose-race/
+(se uma versão nova não aparecer, aperte Ctrl+F5)
 
-Abra `index.html` direto no navegador (Chrome/Edge), ou sirva a pasta:
+## Modos
 
-```powershell
-python -m http.server 8137
-```
-
-e acesse http://localhost:8137.
+- **Corrida:** contra até 4 rivais (Raposa Rubina, Bruto Buldogue, Dona Cocó e
+  Toucinho), em Fácil, Normal ou Difícil, com 1, 2, 3 ou 5 voltas.
+- **Contra o relógio:** sozinho, contra o fantasma da sua melhor volta (fica salvo).
 
 ## Controles
 
 | Ação | Teclado | Controle Xbox |
 |---|---|---|
 | Acelerar | ↑ / W | RT ou A |
-| Frear | ↓ / S | LT ou X |
+| Frear / ré | ↓ / S | LT ou X |
 | Dirigir | ← → / A D | Analógico esq. / direcional |
 | Turbo | Shift | B |
-| Freio de mão (solta a traseira: drift) | Espaço | LB / RB |
+| Freio de mão (drift) | Espaço | LB / RB |
+| Voltar à pista | R | Select |
 | Buzina | H | Y |
 | Pausa | Esc / P | Start |
 | Tela cheia | F (ou duplo clique) | — |
 | Som liga/desliga | M | — |
-| Volume (começa em 30%) | − / + | — |
+| Volume geral (começa em 30%) | − / + | — |
+| Mostrar fps | F3 | — |
 
-Dica: o drift recarrega o turbo mais rápido.
+Os menus funcionam com setas + Enter, controle ou mouse.
 
-## Estrutura
+Dicas: o drift recarrega o turbo; andar colado atrás de alguém dá vácuo.
 
-```
-index.html        página + ordem dos scripts
-js/config.js      valores ajustáveis (voltas, câmera, escala do carro...)
-js/util.js        matemática, aleatório determinístico, projeção 3D
-js/pen.js         "caneta tremida" (line boil) para desenhar vetores
-js/art.js         toda a arte em código: carro do gato, postes, prédios...
-js/audio.js       sons gerados com Web Audio API
-js/input.js       teclado + Gamepad API
-js/track.js       traçado da "Avenida da Meia-Noite" e decoração
-js/render.js      céu, cidade, pista, objetos, carro, partículas, chuva
-js/fx.js          efeitos de filme antigo e transição de íris
-js/hud.js         volta, tempos, velocímetro de ponteiro, turbo
-js/screens.js     cartelas: abertura, título, pausa, THE END
-js/game.js        estados do jogo e física do carro
-js/main.js        laço principal (lógica a 60 Hz fixos)
-assets/           reservado (hoje nenhuma arte/som é arquivo externo)
+## Rodar no computador
+
+O jogo precisa ser servido por http (abrir o `index.html` com dois cliques não funciona):
+
+```powershell
+python -m http.server 8137
 ```
 
-## Etapa 1 (esta versão)
+Depois acesse http://localhost:8137.
 
-Pista completa, 1 carro (Gato Detetive), controles, turbo, drift,
-colisões com squash & stretch, 1 volta, telas de abertura/título/pausa/fim.
+## Código
 
-## Próximas etapas
+Veja `docs/ARQUITETURA.md` (módulos e base do multiplayer), `docs/DIRECAO.md`
+(física do carro) e `IDEIAS.md` (banco de ideias; ✅ = feita).
+Valores para ajustar: `HANDLING` em `js/game/car.js`, `DIFFICULTY` em
+`js/game/ai.js` e `WIDTH_SCALE` em `js/world/trackPath.js`.
 
-1. 3 voltas + 3 rivais com IA e posição no HUD
-2. Seleção de piloto (raposa, buldogue, galinha) e seus carros
-3. Itens: torta, bigorna, poça de óleo, buzina que assusta
-4. Trilha jazz/ragtime procedural
-5. Empacotar com Electron/Tauri (.exe)
+## Próxima fase
+
+Multiplayer online, escolha de piloto, itens de desenho animado e novas pistas.

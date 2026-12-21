@@ -114,6 +114,8 @@ export class Car {
     this.need = 0;            // aceleração lateral atual (m/s²) — câmera/animação
     this.sliding = 0;         // derrapagem (para fumaça e som)
     this.crashCooldown = 0;
+    this.ghostT = 0;
+    this.stuckT = 0;
     this.scrapeT = 0;
     this.hit = null;
     this.miniT = 0; this.miniBoost = 0; this.miniLevel = 0;   // (compatibilidade)
@@ -187,6 +189,7 @@ export class Car {
 
     // ---- Colisões ----
     this.crashCooldown -= dt;
+    if (this.ghostT > 0) this.ghostT -= dt;
     this.scrapeT -= dt;
     const f = this.path.sample(this.s, this.frame);
     this.collideObstacles();
@@ -389,6 +392,20 @@ export class Car {
     }
   }
 
+  // Volta para a pista: no meio da linha ideal, um pouco atrás, parado e
+  // alinhado (botão R / Select, ou automático quando fica preso).
+  recover() {
+    const s = this.s - 4;
+    const d = clamp(this.info.lineAt(s), -3, 3);
+    const lapsDone = this.lapsDone;
+    const st = { turbo: this.turbo };
+    this.reset(s, d);
+    this.lapsDone = lapsDone;          // não conta volta de novo
+    this.turbo = st.turbo;
+    this.ghostT = 1.6;                  // pisca e atravessa os outros carros por um tempinho
+    this.events.push('recover');
+  }
+
   crash(hit) {
     this.hit = hit;
     this.squashV += 5 + 4 * hit.power;
@@ -451,7 +468,28 @@ export class Car {
 
     // ---- Direção ----
     const la = 7 + v * 0.4;
-    let dT = info.lineAt(this.s + la);
+    const halfHere = this.path.sample(this.s + la, this._apFrame).width / 2 - 1.6;
+    // faixa preferida do piloto (rivais não andam todos em fila indiana)
+    let dT = clamp(info.lineAt(this.s + la) + (opts.shift || 0), -halfHere, halfHere);
+    // outros carros à frente: desvia para o lado com mais espaço; sem
+    // espaço, segura o ritmo do da frente (vacuo, sem bater na traseira)
+    let followV = Infinity;
+    if (opts.cars) {
+      const Lp = this.path.L;
+      for (const o of opts.cars) {
+        if (o === this || o.ghostT > 0) continue;
+        let ds = ((o.lapS - this.lapS) % Lp + Lp * 1.5) % Lp - Lp / 2;
+        if (ds < 1 || ds > 10 + v * 0.7) continue;
+        const dd = o.d - dT;
+        if (Math.abs(dd) > 3.2) continue;
+        const left = o.d - 3.4, right = o.d + 3.4;
+        const okL = left > -halfHere, okR = right < halfHere;
+        const prefer = (opts.aggr || 0.5) > 0.6 ? (this.d < o.d ? left : right) : (Math.abs(left - this.d) < Math.abs(right - this.d) ? left : right);
+        if (prefer === left && okL) dT = left; else if (prefer === right && okR) dT = right;
+        else if (okL) dT = left; else if (okR) dT = right;
+        else followV = Math.min(followV, o.speed - 0.5);
+      }
+    }
     this.obstacles.query(this.s + 15 + v * 0.4, 15 + v * 0.4, (o, ds) => {
       if (ds < -15 - v * 0.4) return false;
       const gap = o.r + H.carHalfWid + 0.8;
@@ -478,7 +516,7 @@ export class Car {
     const steer = clamp(want / lock, -1, 1);
 
     // ---- Velocidade ----
-    const vT = info.vAt(this.s + v * 0.12) * skill;
+    const vT = Math.min(info.vAt(this.s + v * 0.12) * skill, followV);
     let throttle = 1, brake = 0;
     if (v > vT + 0.8) { throttle = 0; brake = clamp((v - vT) / 5, 0.15, 1); }
     else if (v > vT - 0.3) throttle = 0.5;

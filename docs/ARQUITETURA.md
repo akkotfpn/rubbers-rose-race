@@ -57,3 +57,25 @@ Use `InstancedMesh`, geometrias mescladas, texturas-atlas. Low poly.
 ## Depuração
 - **F3**: fps, draw calls, posição na pista, erros de módulos.
 - Console: `RHR.step(n, inp)` avança n passos; `RHR_AUTOPILOT = true` dirige sozinho; `RHR.race.startRace()`.
+
+## Corrida com vários carros (fechamento da Fase 1)
+
+- `js/settings.js` — opções salvas (`Settings.get/set/cycle/onChange`).
+- `js/menu.js` — menus de título, opções e pausa (teclado, controle e mouse).
+- `js/music.js` — banda de jazz procedural; agenda as notas ~0,25 s à frente.
+- `js/game/ai.js` — rivais: dificuldade, personalidade, elástico e erros.
+- `js/game/ghost.js` — grava e reproduz a melhor volta (15 amostras/s, `localStorage`).
+- `js/game/race.js` — grid, vácuo, colisão entre carros, volta à pista e classificação.
+- Áudio: `Sound.master` (efeitos) e `Sound.musicBus` (música) → `Sound.out` (volume geral) → limitador.
+
+### Base para o multiplayer
+
+Já pronto: todo carro anda com `car.update(dt, inp)` em passo fixo de 60 Hz, e a origem de `inp` é
+trocável por carro (`car.driver`: teclado, IA ou, no futuro, rede). `gridSlot(i)` aceita 8 carros.
+
+Falta para o online:
+1. Tirar `Math.random()` da simulação (IA em `ai.js`, quique em `animate`) e usar semente comum.
+2. Servidor de salas (WebSocket ou WebRTC); o GitHub Pages só serve arquivos estáticos.
+3. Enviar entradas + estado (s, d, psi, vx, vy, r) ~20 vezes por segundo, com interpolação dos remotos.
+4. Decidir quem manda nas batidas (servidor ou dono do carro). `hitStop` precisa ser só visual.
+5. Mais 3 pilotos para completar 8 (hoje há 5).

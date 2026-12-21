@@ -31,6 +31,9 @@ import { CarArt, CELLS, WHEELS } from './carArt.js';
 const DEG = Math.PI / 180;
 // fronteiras entre vistas (graus) e histerese
 const BOUNDS = [22.5, 67.5, 112.5, 157.5];
+// rivais ao lado do jogador continuam de costas por mais tempo (a troca
+// cedo demais parecia que eles estavam atravessando a pista)
+const BOUNDS_RIVAL = [36, 70, 112.5, 157.5];
 const HYST = 6;
 const PULL = 1.8;             // m que a profundidade do sprite é puxada para a câmera
 const LEAN = 0.35;            // quanto o plano se inclina para a câmera (0 = vertical)
@@ -179,6 +182,12 @@ export class CarBillboard {
       this.wheels.push({ mesh: m, mat, side, front });
     }
 
+    // fantasma da melhor volta: translúcido, sem rodas nem sombra
+    if (car.isGhost) {
+      Object.assign(this.material, { transparent: true, opacity: 0.38, depthWrite: false, alphaToCoverage: false });
+      for (const w of this.wheels) w.mesh.visible = false;
+    }
+
     // estado
     this.sector = 0;          // 0 back .. 4 front
     this.mirror = false;
@@ -241,9 +250,10 @@ export class CarBillboard {
 
   pickSector(absA) {
     let s = this.sector;
+    const B = this.car.driver ? BOUNDS_RIVAL : BOUNDS;
     // sobe/desce de setor só quando passa da fronteira + histerese
-    while (s < 4 && absA > BOUNDS[s] + HYST) s++;
-    while (s > 0 && absA < BOUNDS[s - 1] - HYST) s--;
+    while (s < 4 && absA > B[s] + HYST) s++;
+    while (s > 0 && absA < B[s - 1] - HYST) s--;
     return s;
   }
 
@@ -255,6 +265,10 @@ export class CarBillboard {
 
   _update(camera) {
     const c = this.car, A = this.atlas;
+    // só desenha quem está na corrida; quem acabou de voltar à pista pisca
+    const vis = c.active !== false && !(c.ghostT > 0 && Math.floor(c.ghostT * 10) % 2);
+    this.mesh.visible = vis; this.shadow.visible = vis && !c.isGhost;
+    if (!vis) return;
     let dt = World.time - this.lastTime; this.lastTime = World.time;
     dt = Math.min(Math.max(dt, 0), 0.1);
 

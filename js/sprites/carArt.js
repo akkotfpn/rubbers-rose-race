@@ -371,7 +371,7 @@ function drawJalopy(c, p, theta, opts, S) {
   }
 
   // ---- Piloto (com volante e braços) e rabo ----
-  if (S.driver) S.driver(c, p, pr, add, opts);
+  if (S.driver) S.driver(c, p, pr, add, opts, S);
 
   // Pintor: do mais longe para o mais perto
   parts.sort((a, b) => b.d - a.d);
@@ -383,7 +383,7 @@ function drawJalopy(c, p, theta, opts, S) {
 // =============================================================
 const HEAD = [0, 330, -112], HR = 52;
 
-function drawCatDriver(c, p, pr, add, opts) {
+function drawCatDriver(c, p, pr, add, opts, S = {}) {
   const steer = opts.steer || 0;
   const boost = !!opts.boost;
 
@@ -422,9 +422,14 @@ function drawCatDriver(c, p, pr, add, opts) {
     const pts = [];
     ring([0, 205, -120], [1, 0, 0], [0, 0, 0.7], 80, 16, pts);
     ring([0, 284, -120], [1, 0, 0], [0, 0, 0.75], 60, 16, pts);
-    p.smooth(pr.hull(pts), true).paint('#8a8a8a', 6);
+    p.smooth(pr.hull(pts), true).paint(S.coat || '#8a8a8a', 6);
     const fr = pr.facing(0, 0.2, 1, -0.1);
-    if (fr) {
+    if (fr && S.stripes) {   // suéter listrado (buldogue)
+      for (const yy of [226, 246, 266]) p.line([pr.p(-62, yy, -92), pr.p(62, yy, -92)]).paint(null, 6, '#e8e8e8');
+    } else if (fr && S.scarf) {   // cachecol de aviador (galinha)
+      p.smooth([pr.p(-50, 280, -88), pr.p(0, 268, -70), pr.p(50, 280, -88)]).paint(null, 16, '#efefef');
+      p.line([pr.p(18, 270, -72), pr.p(40, 220, -70)]).paint(null, 14, '#efefef');
+    } else if (fr) {
       for (const s of [-1, 1]) p.poly([pr.p(s * 58, 282, -92), pr.p(s * 26, 280, -74), pr.p(s * 6, 214, -66), pr.p(s * 46, 210, -80)]).paint('#a2a2a2', 5);
       p.poly([pr.p(-24, 280, -72), pr.p(24, 280, -72), pr.p(0, 218, -66)]).paint('#eeeeee', 4);
       p.poly([pr.p(-7, 276, -70), pr.p(7, 276, -70), pr.p(9, 236, -66), pr.p(0, 222, -65), pr.p(-9, 236, -66)]).paint('#111', 3);
@@ -434,9 +439,11 @@ function drawCatDriver(c, p, pr, add, opts) {
   });
 
   // Cabeça sempre por cima do corpo
-  add(Math.min(pr.depth(HEAD[0], HEAD[1], HEAD[2]), dTorso - 1), () => drawCatHead(c, p, pr, boost));
+  add(Math.min(pr.depth(HEAD[0], HEAD[1], HEAD[2]), dTorso - 1), () => (S.head || drawCatHead)(c, p, pr, boost));
 
   // Rabo (sai por cima do banco e enrola)
+  if (S.tail === false) return;
+  if (S.tail) { add(pr.depth(80, 290, -230), () => S.tail(c, p, pr)); return; }
   const tail = [[56, 244, -205], [86, 262, -232], [114, 300, -252], [106, 346, -252], [78, 354, -244], [70, 332, -238]];
   add(pr.depth(80, 290, -230), () => p.smooth(tail.map(q => pr.p(q[0], q[1], q[2]))).paint(null, 15, '#111'));
 }
@@ -541,6 +548,214 @@ function drawCatHead(c, p, pr, boost) {
     }
   }
 }
+
+// =============================================================
+// RIVAIS — mesmo esqueleto do gato (cabeça numa esfera), com feições
+// próprias. Personagens originais da Avenida da Meia-Noite.
+// =============================================================
+
+// Ferramentas comuns das cabeças: projeção na esfera e olhos "torta"
+function headKit(c, p, pr) {
+  const H = pr.p(HEAD[0], HEAD[1], HEAD[2]);
+  const R = HR;
+  const sph = (u, v, out = 1) => {
+    const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+    return [-u * R * out, -v * R * out, z * R * out];
+  };
+  const P = (q, clamp = true) => {
+    const sc = pr.p(q[0], q[1], q[2]);
+    const hidden = pr.depth(q[0], q[1], q[2]) > 0;
+    if (hidden && clamp) {
+      const L = Math.hypot(sc[0], sc[1]) || 1;
+      return { x: H[0] + sc[0] / L * R, y: H[1] + sc[1] / L * R, hidden };
+    }
+    return { x: H[0] + sc[0], y: H[1] + sc[1], hidden };
+  };
+  const xy = o => [o.x, o.y];
+  const at = (x, y, z) => pr.p(HEAD[0] + x, HEAD[1] + y, HEAD[2] + z);
+  const faceOn = pr.depth(0, 0, 1) < 0.35;
+  // olhos ovais com pupila de fatia de torta (o "rubber hose" clássico)
+  const eyes = (sep = 0.28, v = -0.147, sx = 10.5, sy = 16, lid = false) => {
+    for (const sg of [-1, 1]) {
+      const q = sph(sg * sep, v);
+      const n = [q[0] / R, q[1] / R, q[2] / R];
+      if (!pr.facing(n[0], n[1], n[2], 0.02)) continue;
+      const tu = [-n[2], 0, n[0]];
+      const L = Math.hypot(tu[0], tu[2]) || 1; tu[0] /= L; tu[2] /= L;
+      const tv = [n[1] * tu[2] - n[2] * tu[1], n[2] * tu[0] - n[0] * tu[2], n[0] * tu[1] - n[1] * tu[0]];
+      const o = [HEAD[0] + q[0], HEAD[1] + q[1], HEAD[2] + q[2]];
+      face(c, pr, o, tu, tv, null, () => {
+        p.ellipse(0, 0, sx, sy).paint('#fff', 3.5);
+        const px = 2.8, py = 2;
+        p.ellipse(px, py, sx * 0.53, sy * 0.59).paint('#111', 0);
+        c.fillStyle = '#fff';
+        c.beginPath(); c.moveTo(px, py); c.arc(px, py, sx * 1.05, -1.25, -0.75); c.closePath(); c.fill();
+        if (lid) p.poly([[-sx - 2, -sy - 2], [sx + 2, -sy - 2], [sx + 2, -sy * 0.15], [-sx - 2, -sy * 0.35]]).paint('#111', 0);  // pálpebra (cara de mau)
+      });
+    }
+  };
+  return { H, R, sph, P, xy, at, faceOn, eyes };
+}
+
+// Chapéus (em coordenadas de tela, centrados no topo da cabeça)
+function drawHat(c, p, pr, kind, boost) {
+  const lift = boost ? 46 : 0, tilt = boost ? -0.25 : 0;
+  c.save();
+  const hb = pr.p(HEAD[0], HEAD[1] + 35, HEAD[2]);
+  c.translate(hb[0], hb[1] - lift);
+  c.rotate(tilt);
+  const flat = 88 * Math.sin(ELEV) + 3;
+  if (kind === 'boina') {            // boina de jornaleiro com pala
+    p.smooth([[-60, 4], [-58, -30], [-20, -44], [30, -40], [62, -22], [60, 4]], true).paint('#3c3c3c', 6);
+    p.ellipse(0, 4, 62, flat).paint('#3c3c3c', 5);
+    p.circle(0, -42, 7).paint('#3c3c3c', 4);
+  } else if (kind === 'coco') {      // chapéu-coco
+    p.ellipse(0, 0, 76, flat).paint('#1a1a1a', 6);
+    p.smooth([[-46, -2], [-46, -40], [-24, -62], [24, -62], [46, -40], [46, -2]], true).paint('#1a1a1a', 6);
+    p.poly([[-46, -6], [46, -6], [46, -16], [-46, -16]]).paint('#777', 3);
+  } else if (kind === 'palheta') {   // chapéu de palha (palheta)
+    p.ellipse(0, 0, 92, flat + 2).paint('#d8d8d8', 6);
+    p.poly([[-50, 0], [-48, -42], [48, -42], [50, 0]]).paint('#d8d8d8', 6);
+    p.ellipse(0, -42, 48, flat * 0.6).paint('#e6e6e6', 4);
+    p.poly([[-50, -6], [50, -6], [49, -18], [-49, -18]]).paint('#111', 3);
+    for (let k = -3; k <= 3; k++) p.line([[k * 13, -24], [k * 13 + 4, -36]]).paint(null, 1.5, '#888');
+  } else if (kind === 'aviador') {   // touca de aviador com óculos na testa
+    p.smooth([[-56, 6], [-54, -34], [-20, -52], [20, -52], [54, -34], [56, 6]], true).paint('#6a6a6a', 6);
+    for (const sg of [-1, 1]) { p.circle(sg * 22, -10, 17).paint('#efefef', 5); p.circle(sg * 22, -10, 9).paint('#9a9a9a', 3); }
+    p.line([[-5, -10], [5, -10]]).paint(null, 5);
+  }
+  if (boost) { p.line([[-70, 26], [-96, 40]]).paint(null, 3); p.line([[70, 26], [96, 40]]).paint(null, 3); }
+  c.restore();
+}
+
+// ---- RAPOSA: focinho comprido, orelhonas, boina ----
+function drawFoxHead(c, p, pr, boost) {
+  const K = headKit(c, p, pr);
+  for (const sg of [-1, 1]) {    // orelhas grandes e pontudas (atrás)
+    p.poly([K.at(sg * 18, 36, -4), K.at(sg * 76, 132, -4), K.at(sg * 54, 22, -4)]).paint('#8c8c8c', 5);
+    if (pr.facing(0, 0, 1, -0.2)) p.poly([K.at(sg * 28, 42, 0), K.at(sg * 66, 112, 0), K.at(sg * 50, 34, 0)]).paint('#111', 0);
+  }
+  p.circle(K.H[0], K.H[1], K.R).paint('#8c8c8c', 6);
+  if (K.faceOn) {
+    // bochechas brancas
+    const mask = [[-120, 10], [-96, 70], [-40, 112], [0, 120], [40, 112], [96, 70], [120, 10], [60, 40], [0, 30], [-60, 40]]
+      .map(([u, v]) => K.xy(K.P(K.sph(u / 150, v / 150))));
+    p.smooth(mask, true).paint('#efefef', 4);
+    K.eyes(0.27, -0.16, 9.5, 15, true);
+    // focinho em cone (aparece de lado e de frente)
+    const tip = K.P([0, -K.R * 0.18, K.R * 1.75], false);
+    const l = K.P(K.sph(-0.4, 0.2)), r = K.P(K.sph(0.4, 0.2)), b = K.P(K.sph(0, 0.5));
+    p.poly([K.xy(l), K.xy(tip), K.xy(r), K.xy(b)]).paint('#efefef', 4);
+    p.circle(tip.x, tip.y, 8).paint('#111', 3);                     // nariz na ponta
+    p.smooth([K.xy(b), [b.x * 0.5 + tip.x * 0.5, b.y * 0.5 + tip.y * 0.5 + 6]]).paint(null, 3);   // sorriso de lado
+  }
+  drawHat(c, p, pr, 'boina', boost);
+}
+function drawFoxTail(c, p, pr) {   // rabo peludo com ponta branca
+  const pts = [[50, 240, -210], [90, 250, -250], [130, 290, -270], [150, 340, -262], [120, 360, -246], [88, 330, -236], [70, 280, -224]];
+  p.smooth(pts.map(q => pr.p(...q)), true).paint('#8c8c8c', 5);
+  const tip = [[130, 330, -262], [150, 340, -262], [122, 362, -246], [112, 344, -250]];
+  p.smooth(tip.map(q => pr.p(...q)), true).paint('#efefef', 4);
+}
+
+// ---- BULDOGUE: cara branca, mancha no olho, bochechas, chapéu-coco ----
+function drawBulldogHead(c, p, pr, boost) {
+  const K = headKit(c, p, pr);
+  for (const sg of [-1, 1]) {   // orelhas caídas
+    p.smooth([K.at(sg * 34, 36, -6), K.at(sg * 72, 40, -6), K.at(sg * 78, 6, -6), K.at(sg * 56, 14, -6)], true).paint('#2a2a2a', 5);
+  }
+  // cabeça mais larga (bochechas)
+  p.ellipse(K.H[0], K.H[1] + 6, K.R * 1.12, K.R * 0.98).paint('#e6e6e6', 6);
+  if (K.faceOn) {
+    const patch = K.P(K.sph(0.3, -0.12));
+    if (!patch.hidden) p.ellipse(patch.x, patch.y, 22, 20).paint('#2a2a2a', 0);   // mancha no olho
+    K.eyes(0.3, -0.14, 9, 13, true);
+    // focinho achatado com bochechonas
+    for (const sg of [-1, 1]) { const ch = K.P(K.sph(sg * 0.26, 0.36, 1.05)); if (!ch.hidden) p.circle(ch.x, ch.y, K.R * 0.3).paint('#f4f4f4', 4); }
+    const no = K.P(K.sph(0, 0.18, 1.12));
+    if (!no.hidden) p.ellipse(no.x, no.y, 13, 8).paint('#111', 3);
+    // mandíbula para fora com dois dentinhos
+    const jaw = [[-56, 96], [-30, 124], [30, 124], [56, 96]].map(([u, v]) => K.P(K.sph(u / 150, v / 150))).filter(o => !o.hidden).map(K.xy);
+    if (jaw.length >= 2) {
+      p.smooth(jaw).paint(null, 5);
+      for (const sg of [-1, 1]) { const t = K.P(K.sph(sg * 0.18, 0.66)); if (!t.hidden) p.poly([[t.x - 5, t.y], [t.x + 5, t.y], [t.x, t.y - 12]]).paint('#fff', 2.5); }
+    }
+  }
+  drawHat(c, p, pr, 'coco', boost);
+}
+function drawStubTail(c, p, pr) {
+  const pts = [[60, 250, -205], [74, 272, -222], [70, 288, -226]];
+  p.smooth(pts.map(q => pr.p(...q))).paint(null, 14, '#e6e6e6');
+}
+
+// ---- GALINHA: bico, crista, barbela, touca de aviador ----
+function drawHenHead(c, p, pr, boost) {
+  const K = headKit(c, p, pr);
+  // crista (três bolotas) — fica por cima da touca
+  p.circle(K.H[0], K.H[1], K.R * 0.96).paint('#efefef', 6);
+  if (K.faceOn) {
+    K.eyes(0.3, -0.12, 9, 14);
+    // bico em cunha
+    const tip = K.P([0, -K.R * 0.05, K.R * 1.55], false);
+    const l = K.P(K.sph(-0.24, 0.05)), r = K.P(K.sph(0.24, 0.05)), m = K.P(K.sph(0, 0.22));
+    p.poly([K.xy(l), K.xy(tip), K.xy(r), K.xy(m)]).paint('#b8b8b8', 4);
+    p.line([[(l.x + r.x) / 2, (l.y + r.y) / 2 + 4], [tip.x, tip.y]]).paint(null, 2.5);
+    // barbela
+    const w = K.P(K.sph(0, 0.55, 1.02));
+    if (!w.hidden) { p.ellipse(w.x - 6, w.y + 14, 9, 14).paint('#555', 3); p.ellipse(w.x + 7, w.y + 12, 8, 12).paint('#555', 3); }
+  }
+  drawHat(c, p, pr, 'aviador', boost);
+  const lift = boost ? 46 : 0;
+  for (const [x, z, r] of [[0, -20, 15], [0, 4, 18], [0, 28, 14]]) {
+    const q = pr.p(HEAD[0] + x, HEAD[1] + K.R + 26, HEAD[2] + z);
+    p.circle(q[0], q[1] - lift, r).paint('#555', 4);
+  }
+}
+function drawHenTail(c, p, pr) {   // penas do rabo em leque
+  for (const [x, y] of [[40, 330], [64, 344], [88, 336]]) {
+    p.smooth([pr.p(40, 250, -210), pr.p(x, y, -246), pr.p(x + 18, y - 20, -240)]).paint(null, 10, '#efefef');
+  }
+}
+
+// ---- PORCO: focinho de tomada, orelhas dobradas, palheta ----
+function drawPigHead(c, p, pr, boost) {
+  const K = headKit(c, p, pr);
+  for (const sg of [-1, 1]) p.poly([K.at(sg * 22, 40, 4), K.at(sg * 64, 84, 10), K.at(sg * 56, 30, 6)]).paint('#b0b0b0', 5);
+  p.circle(K.H[0], K.H[1], K.R).paint('#b0b0b0', 6);
+  if (K.faceOn) {
+    K.eyes(0.3, -0.2, 8.5, 12.5);
+    // focinho: disco que sai da cara com duas narinas
+    const sn = K.P([0, -K.R * 0.12, K.R * 1.22], false);
+    p.ellipse(sn.x, sn.y, 24, 18).paint('#d2d2d2', 4);
+    for (const sg of [-1, 1]) p.ellipse(sn.x + sg * 8, sn.y, 4, 6.5).paint('#111', 0);
+    const grin = [[-60, 70], [-20, 104], [20, 104], [60, 70]].map(([u, v]) => K.P(K.sph(u / 150, v / 150))).filter(o => !o.hidden).map(K.xy);
+    if (grin.length >= 2) p.smooth(grin).paint(null, 4);
+  }
+  drawHat(c, p, pr, 'palheta', boost);
+}
+function drawPigTail(c, p, pr) {   // rabinho em saca-rolhas
+  const pts = [];
+  for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI * 3.2; pts.push(pr.p(64 + Math.cos(a) * 14, 262 + k * 3, -214 - Math.sin(a) * 14)); }
+  p.smooth(pts).paint(null, 7, '#b0b0b0');
+}
+
+// Ficha dos pilotos: nome, cor do carro e "personalidade" (lida pela IA)
+export const DRIVERS = {
+  gato:     { nome: 'Gato Detetive' },
+  raposa:   { nome: 'Raposa Rubina',   ritmo: 1.0,  agressao: 0.7, linha: 0.0,  erro: 0.25 },
+  buldogue: { nome: 'Bruto Buldogue',  ritmo: 0.98, agressao: 1.0, linha: 0.5,  erro: 0.15 },
+  galinha:  { nome: 'Dona Cocó',       ritmo: 1.02, agressao: 0.3, linha: -0.4, erro: 0.35 },
+  porco:    { nome: 'Toucinho',        ritmo: 0.95, agressao: 0.5, linha: 0.3,  erro: 0.2 },
+};
+
+CarArt.register('raposa', { views: jalopyViews({ body: '#6e6e6e', hood: '#777777', fender: '#5a5a5a', chrome: '#c8c8c8', plate: 'RUBI', number: '2',
+  coat: '#3c3c3c', head: drawFoxHead, tail: drawFoxTail, driver: drawCatDriver }), amp: 1.6, seed: 23 });
+CarArt.register('buldogue', { views: jalopyViews({ body: '#141414', hood: '#3a3a3a', fender: '#0e0e0e', chrome: '#9a9a9a', plate: 'BRUT', number: '3',
+  coat: '#2a2a2a', stripes: true, head: drawBulldogHead, tail: drawStubTail, driver: drawCatDriver }), amp: 1.6, seed: 37 });
+CarArt.register('galinha', { views: jalopyViews({ body: '#bdbdbd', hood: '#cfcfcf', fender: '#9a9a9a', chrome: '#efefef', plate: 'COCO', number: '4',
+  coat: '#5a5a5a', scarf: true, head: drawHenHead, tail: drawHenTail, driver: drawCatDriver }), amp: 1.6, seed: 41 });
+CarArt.register('porco', { views: jalopyViews({ body: '#4a4a4a', hood: '#9a9a9a', fender: '#3a3a3a', chrome: '#bdbdbd', plate: 'OINC', number: '5',
+  coat: '#8a8a8a', head: drawPigHead, tail: drawPigTail, driver: drawCatDriver }), amp: 1.6, seed: 53 });
 
 // ---- Registro do gato (os outros pilotos usam o gato até terem arte) ----
 const GATO = { body: '#262626', hood: '#2a2a2a', fender: '#1d1d1d', chrome: '#a8a8a8', plate: 'AKKO', number: '1', driver: drawCatDriver };

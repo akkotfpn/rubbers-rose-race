@@ -176,13 +176,15 @@ export class CameraRig {
     [this.roll, this.rollV] = spring(this.roll, this.rollV, rollT, 4, dt);
 
     // FOV: abre no turbo, fecha suave
-    const fovT = this.baseFov + spd * 3 + boost * this.boostFov;
+    const fovT = this.baseFov + 11 * Math.min(1.2, spd) ** 2 + boost * this.boostFov;
     [this.fov, this.fovV] = spring(this.fov, this.fovV, fovT, car.boosting ? 6 : 2.5, dt);
 
     // Tremor nas batidas (ruído de ~12 Hz, amortecido)
-    const sh = race && dt > 1e-3 ? (race.shake || 0) : 0;   // pausado (dt≈0) = sem tremor
+    const on = race && dt > 1e-3 && Settings.get('tremor');   // pausado (dt≈0) = sem tremor
+    const sh = on ? (race.shake || 0) : 0;
     const tq = performance.now() / 1000;
-    const amp = sh * sh * 2.2;
+    // + trepidação leve na calçada e no turbo
+    const amp = sh * sh * 2.2 + (on ? (car.offroad ? 0.035 : 0) * Math.min(1, spd * 1.5) + boost * 0.022 : 0);
     const ox = (Math.sin(tq * 71.3) + Math.sin(tq * 43.1)) * amp;
     const oy = (Math.sin(tq * 63.7) + Math.sin(tq * 37.9)) * amp;
 

@@ -120,17 +120,14 @@ const Screens = {
     const cx = 1260;
     this.t(ctx, `${CONFIG.ESTUDIO} apresenta`, cx, 220, 34, boil, { italic: true, weight: 'normal', fill: '#cfcfcf' });
     this.divider(ctx, cx, 270, 760, boil);
-    this.t(ctx, 'RUBBER HOSE', cx, 380, 128, boil, { spacing: 4, stroke: '#000', lw: 12 });
-    this.t(ctx, 'RACE', cx, 520, 170, boil, { spacing: 20, stroke: '#000', lw: 14 });
-    this.divider(ctx, cx, 620, 760, boil);
-    this.t(ctx, `Episódio 1: ${CONFIG.PISTA}`, cx, 680, 44, boil, { italic: true, weight: 'normal' });
-    if (Math.floor(t * 2) % 2 === 0) {
-      const btn = Input.usingPad ? 'pressione  Ⓐ  para correr' : 'pressione  ENTER  para correr';
-      this.t(ctx, btn, cx, 800, 46, boil, { stroke: '#000', lw: 6 });
-    }
+    this.t(ctx, 'RUBBER HOSE', cx, 335, 84, boil, { spacing: 4, stroke: '#000', lw: 12 });
+    this.t(ctx, 'RACE', cx, 430, 112, boil, { spacing: 20, stroke: '#000', lw: 12 });
+    this.divider(ctx, cx, 498, 760, boil);
+    // (os itens do menu são desenhados por menu.js, por cima)
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(160, H - 145, W - 320, 50);
-    this.t(ctx, 'Setas/WASD dirigir · Espaço freio de mão · Shift turbo · H buzina · Esc pausa · F tela cheia · M som · − + volume',
+    this.t(ctx, Input.usingPad ? 'RT acelera · LT freia · LB/RB freio de mão · Ⓑ turbo · Ⓨ buzina · Select volta à pista · Start pausa'
+      : 'Setas/WASD dirigir · Espaço freio de mão · Shift turbo · R volta à pista · H buzina · Esc pausa · F tela cheia · − + volume',
       W / 2, H - 120, 26, boil, { weight: 'normal', fill: '#bdbdbd' });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));
   },
@@ -141,13 +138,26 @@ const Screens = {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(0, 0, W, H);
     const p = new Pen(ctx, 6000 + boil, 2);
-    p.rect(W / 2 - 480, H / 2 - 230, 960, 460).paint('rgba(20,20,20,0.92)', 6, '#e8e8e8');
-    p.rect(W / 2 - 462, H / 2 - 212, 924, 424).paint(null, 2.5, '#bdbdbd');
-    this.t(ctx, 'INTERVALO', W / 2, H / 2 - 110, 110, boil, { spacing: 8, stroke: '#000', lw: 10 });
-    this.divider(ctx, W / 2, H / 2 - 20, 520, boil);
-    // Espaço é o drift: na pausa ele NÃO continua (evita despausar sem querer)
-    this.t(ctx, Input.usingPad ? 'Start / Ⓐ — continuar' : 'ENTER / Esc — continuar', W / 2, H / 2 + 50, 40, boil, { weight: 'normal' });
-    this.t(ctx, 'R — reiniciar corrida', W / 2, H / 2 + 110, 40, boil, { weight: 'normal' });
+    p.rect(W / 2 - 480, H / 2 - 260, 960, 540).paint('rgba(20,20,20,0.92)', 6, '#e8e8e8');
+    p.rect(W / 2 - 462, H / 2 - 242, 924, 504).paint(null, 2.5, '#bdbdbd');
+    this.t(ctx, 'INTERVALO', W / 2, H / 2 - 165, 96, boil, { spacing: 8, stroke: '#000', lw: 10 });
+    this.divider(ctx, W / 2, H / 2 - 92, 520, boil);
+  },
+
+  // Tabela de chegada (posição, piloto, tempo, melhor volta)
+  standings(ctx, g, boil) {
+    const x = CONFIG.W / 2 - 620, w = 1240;
+    this.t(ctx, 'melhor volta', x + w - 30, 388, 26, boil, { align: 'right', weight: 'normal', italic: true, fill: '#a8a8a8' });
+    this.t(ctx, 'tempo', x + w - 330, 388, 26, boil, { align: 'right', weight: 'normal', italic: true, fill: '#a8a8a8' });
+    g.results.forEach((r, i) => {
+      const y = 445 + i * 72;
+      if (r.player) { ctx.fillStyle = 'rgba(236,236,236,0.92)'; ctx.fillRect(x, y - 32, w, 64); }
+      const fill = r.player ? '#111' : '#e0e0e0';
+      this.t(ctx, `${i + 1}º`, x + 40, y + 2, 46, boil, { align: 'left', fill });
+      this.t(ctx, r.nome, x + 170, y + 2, 40, boil, { align: 'left', fill });
+      this.t(ctx, Util.formatTime(r.time), x + w - 330, y + 2, 36, boil, { align: 'right', fill });
+      this.t(ctx, Util.formatTime(r.best), x + w - 30, y + 2, 32, boil, { align: 'right', fill, weight: 'normal' });
+    });
   },
 
   // ---- Final: cartela "THE END" ----
@@ -161,17 +171,23 @@ const Screens = {
     this.frame(ctx, boil);
     const s = t < 0.5 ? Util.easeOut(0.4, 1, t / 0.5) : 1;
     ctx.save();
-    ctx.translate(W / 2, 340);
+    ctx.translate(W / 2, 235);
     ctx.scale(s, s);
-    this.t(ctx, 'THE END', 0, 0, 220, boil, { italic: true, stroke: '#000', lw: 14, spacing: 10 });
+    this.t(ctx, 'THE END', 0, 0, 150, boil, { italic: true, stroke: '#000', lw: 14, spacing: 10 });
     ctx.restore();
-    this.divider(ctx, W / 2, 480, 800, boil);
-    this.t(ctx, `${CONFIG.PISTA} — concluída!`, W / 2, 550, 46, boil, { italic: true, weight: 'normal' });
-    this.t(ctx, `Tempo total  ${Util.formatTime(g.raceTime)}`, W / 2, 640, 52, boil);
-    this.t(ctx, `Melhor volta  ${Util.formatTime(g.bestLap)}`, W / 2, 710, 40, boil, { fill: '#c8c8c8' });
+    this.divider(ctx, W / 2, 335, 800, boil);
+    if (g.results.length > 1) this.standings(ctx, g, boil);
+    else {
+      this.t(ctx, g.newRecord ? 'NOVO RECORDE!' : `${CONFIG.PISTA} — concluída!`, W / 2, 410, 50, boil, { italic: true });
+      this.t(ctx, `Tempo total  ${Util.formatTime(g.player.finishTime)}`, W / 2, 500, 50, boil);
+      this.t(ctx, `Melhor volta  ${Util.formatTime(g.bestLap)}`, W / 2, 570, 42, boil, { fill: '#c8c8c8' });
+      if (g.ghost.best) this.t(ctx, `Recorde (fantasma)  ${Util.formatTime(g.ghost.best.t)}`, W / 2, 635, 42, boil, { fill: '#c8c8c8' });
+      const laps = g.lapTimes.map((x, k) => `${k + 1}ª ${Util.formatTime(x)}`).join('   ·   ');
+      this.t(ctx, laps, W / 2, 720, 32, boil, { weight: 'normal', fill: '#a8a8a8' });
+    }
     if (Math.floor(t * 2) % 2 === 0) {
       this.t(ctx, Input.usingPad ? 'Ⓐ correr de novo   ·   Ⓑ título' : 'ENTER correr de novo   ·   Esc título',
-        W / 2, 840, 40, boil, { weight: 'normal' });
+        W / 2, 865, 38, boil, { weight: 'normal' });
     }
     this.t(ctx, CONFIG.ESTUDIO, W / 2, H - 130, 30, boil, { weight: 'normal', fill: '#9a9a9a', spacing: 6 });
     if (t < 0.6) FX.iris(ctx, W / 2, H / 2, Util.easeOut(0, 1300, t / 0.6));

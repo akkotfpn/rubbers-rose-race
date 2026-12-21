@@ -96,13 +96,39 @@ for (const m of MODULES) {
 
 const rig = new CameraRig(camera, World.path);
 const post = new Post(renderer);
-const playerSprite = new CarBillboard(race.player);
+const sprites = [...race.allCars, race.ghost.car].map(c => new CarBillboard(c));
+const playerSprite = sprites[0];
+Menu.init(canvas);
+
+// ---- Qualidade gráfica: resolução interna da cena 3D e antisserrilhado ----
+function applyQuality() {
+  const [k, samples] = { baixa: [0.5, 0], media: [0.75, 2], alta: [1, 4] }[Settings.get('qualidade')];
+  target.dispose();
+  target.samples = samples;
+  target.setSize(Math.round(W * k), Math.round(H * k));
+}
+if (Settings.get('qualidade') !== 'alta') applyQuality();
+Settings.onChange(k => { if (k === 'qualidade') applyQuality(); });
+
+// PC lento: se a corrida ficar abaixo de 40 fps por 4 s, baixa um nível
+// sozinho (só na sessão em que ninguém mexeu na opção).
+let slowT = 0, autoQ = true;
+Settings.onChange(k => { if (k === 'qualidade' && !applyingAuto) autoQ = false; });
+let applyingAuto = false;
+function autoQuality(dt) {
+  if (!autoQ || race.state !== 'race' || race.paused || !document.hasFocus()) { slowT = 0; return; }
+  slowT = fps < 40 ? slowT + dt : 0;
+  if (slowT > 4 && Settings.get('qualidade') !== 'baixa') {
+    slowT = 0; applyingAuto = true; Settings.cycle('qualidade', -1); applyingAuto = false;
+    race.say('QUALIDADE: ' + Settings.label('qualidade').toUpperCase(), 54);
+  }
+}
 World.rig = rig;
 document.getElementById('carregando')?.remove();
 let lastState = race.state;
 
 // ---- Medidor de FPS (F3) ----
-let showFps = false, fps = 60, fpsAcc = 0, fpsN = 0;
+let fps = 60, fpsAcc = 0, fpsN = 0;
 
 // ---- Laço principal ----
 const STEP = 1 / 60;
@@ -115,10 +141,11 @@ function frame(now) {
   while (acc >= STEP) {
     Input.update(STEP);
     if (Input.was('fullscreen')) toggleFullscreen();
-    if (Input.was('fps')) showFps = !showFps;
+    if (Input.was('fps')) Settings.set('fps', !Settings.get('fps'));
     race.update(STEP);
     if (race.state !== lastState) { if (race.state === 'countdown') rig.snap(); lastState = race.state; }
     HUD.update(race, STEP);
+    Music.update(race.state, race.paused, race.totalLaps > 1 && race.lap >= race.totalLaps);
     if (!World.paused) {
       World.time += STEP;
       for (const u of World.updaters) u(STEP, World);
@@ -126,6 +153,7 @@ function frame(now) {
     acc -= STEP;
   }
   fpsAcc += dt; fpsN++;
+  autoQuality(dt);
   if (fpsAcc >= 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
 
   draw(World.paused ? 0 : dt);
@@ -135,14 +163,14 @@ function frame(now) {
 function draw(dt) {
   World.setBoil(Math.floor(race.time * CONFIG.BOIL_FPS) % 3);
   rig.update(race.player, Math.max(dt, 1e-4), { race });
-  playerSprite.update(camera);
+  for (const s of sprites) s.update(camera);
   for (const u of World.frameUpdaters) u(dt, World);
 
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
 
   race.drawOverlay(octx);
-  if (showFps) drawDebug(octx);
+  if (Settings.get('fps')) drawDebug(octx);
   overlayTex.needsUpdate = true;
   post.render(target, overlayTex, { time: World.time, flash: World.flash, race });
 }
@@ -171,6 +199,6 @@ function drawDebug(ctx) {
 requestAnimationFrame(frame);
 
 // Ganchos de depuração/teste no console
-window.RHR = { World, race, THREE, renderer, scene, camera, rig, post, playerSprite, step(n = 1, inp = null) {
+window.RHR = { World, race, THREE, renderer, scene, camera, rig, post, playerSprite, sprites, step(n = 1, inp = null) {
   for (let i = 0; i < n; i++) { if (inp) Object.assign(Input.state, inp); race.update(STEP); if (World.paused) continue; World.time += STEP; for (const u of World.updaters) u(STEP, World); }
 } };

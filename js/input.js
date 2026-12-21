@@ -40,7 +40,11 @@ const Input = {
           case 'KeyM': this.pending.add('mute'); break;
           case 'Minus': case 'NumpadSubtract': this.pending.add('volDown'); break;
           case 'Equal': case 'NumpadAdd': this.pending.add('volUp'); break;
-          case 'KeyR': this.pending.add('restart'); break;
+          case 'KeyR': this.pending.add('restart'); this.pending.add('recover'); break;
+          case 'ArrowUp': case 'KeyW': this.pending.add('up'); break;
+          case 'ArrowDown': case 'KeyS': this.pending.add('down'); break;
+          case 'ArrowLeft': case 'KeyA': this.pending.add('left'); break;
+          case 'ArrowRight': case 'KeyD': this.pending.add('right'); break;
           case 'KeyH': this.pending.add('horn'); break;
           case 'F3': e.preventDefault(); this.pending.add('fps'); break;
         }
@@ -89,13 +93,34 @@ const Input = {
       if (edge(9)) this.pressed.add('pause');
       if (edge(1)) this.pressed.add('back');
       if (edge(3)) this.pressed.add('horn');
+      if (edge(8)) { this.pressed.add('recover'); }          // Select/View: volta à pista
+      if (edge(12)) this.pressed.add('up');
+      if (edge(13)) this.pressed.add('down');
+      if (edge(14)) this.pressed.add('left');
+      if (edge(15)) this.pressed.add('right');
+      // menus com o analógico (bordas)
+      const ay = gp.axes[1] || 0, axn = gp.axes[0] || 0;
+      const st = ay < -0.6 ? 'up' : ay > 0.6 ? 'down' : axn < -0.6 ? 'left' : axn > 0.6 ? 'right' : null;
+      if (st && st !== this.stickPrev) this.pressed.add(st);
+      this.stickPrev = st;
       if (gp.buttons.some(b => b.pressed)) { Sound.init(); this.usingPad = true; }
       this.padPrev = gp.buttons.map(b => b.pressed);
     }
 
-    // Teclado digital: volante vai girando suavemente; analógico é direto
-    if (analog) this.steerVal = steer;
-    else this.steerVal += Util.clamp(steer - this.steerVal, -dt * 7, dt * 7);
+    // Teclado digital: o volante gira suave e VOLTA mais rápido ao centro
+    // (sair da curva é instantâneo; virar é progressivo). Em alta velocidade
+    // ele gira um pouco mais devagar: correções finas sem "chicotear".
+    // Analógico: curva de resposta (mais precisão perto do centro).
+    const sens = (window.Settings && Settings.get('sensibilidade')) || 1;
+    if (analog) this.steerVal = Math.sign(steer) * Math.pow(Math.abs(steer), 1.4 - 0.3 * sens) ;
+    else {
+      const spd = (window.RHR && RHR.race && RHR.race.player) ? RHR.race.player.speedPct : 0;
+      const turnIn = (4.2 + 3.5 * sens) * (1 - 0.35 * Math.min(1, spd));
+      const back = 9 + 3 * sens;
+      const toward = steer !== 0 && Math.sign(steer) === Math.sign(this.steerVal || steer);
+      const rate = steer === 0 ? back : toward ? turnIn : back + turnIn;   // trocar de lado = rápido
+      this.steerVal += Util.clamp(steer - this.steerVal, -dt * rate, dt * rate);
+    }
 
     const s = this.state;
     s.steer = this.steerVal;
